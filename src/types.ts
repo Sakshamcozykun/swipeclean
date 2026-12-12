@@ -140,6 +140,33 @@ export interface SprintFinishResult {
   error?: string
 }
 
+export type CleanupGroupId = 'temp' | 'browser' | 'app' | 'reports' | 'internet'
+
+export interface CleanupGroup {
+  id: CleanupGroupId
+  label: string
+  files: number
+  bytes: number
+}
+
+export interface CleanupScanResult {
+  ok: boolean
+  files?: number
+  bytes?: number
+  groups?: CleanupGroup[]
+  truncated?: boolean
+  targets?: number
+  error?: string
+}
+
+export interface CleanupRunResult {
+  ok: boolean
+  deleted?: number
+  bytes?: number
+  skipped?: number
+  error?: string
+}
+
 export type ScanPhase = 'walking' | 'analyzing' | 'sorting' | 'done'
 
 export interface ScanProgress {
@@ -199,6 +226,8 @@ export interface SwipeCleanApi {
   listDrives: () => Promise<DriveInfo[]>
   pickArchivePath: (defaultName?: string) => Promise<string | null>
   finishSprint: () => Promise<SprintFinishResult>
+  scanCleanup: () => Promise<CleanupScanResult>
+  runCleanup: () => Promise<CleanupRunResult>
   onScanProgress: (callback: (progress: ScanProgress) => void) => () => void
 }
 

@@ -16,6 +16,7 @@ const crypto = require('node:crypto')
 const { execFile } = require('node:child_process')
 const { promisify } = require('node:util')
 const archiver = require('archiver')
+const cleanup = require('./cleanup.cjs')
 
 const execFileAsync = promisify(execFile)
 
@@ -39,6 +40,9 @@ let folderMeta = new Map()
 let thumbnailCache = new Map()
 let sprint = null
 let driveCache = { at: 0, drives: [] }
+let cleanupState = null
+let cleanupIsRunning = false
+const CLEANUP_TTL_MS = 10 * 60 * 1000
 const reviewStores = new Map()
 
 /* ------------------------------------------------------------------ */
@@ -1281,6 +1285,9 @@ ipcMain.handle('scan:start', async (event, request) => {
   if (scanIsRunning) {
     return { ok: false, error: 'A scan is already running.' }
   }
+  if (cleanupIsRunning) {
+    return { ok: false, error: 'A junk clean is running. Give it a moment.' }
+  }
   if (!request || typeof request !== 'object') {
     return { ok: false, error: 'Choose where and what to scan first.' }
   }
@@ -1449,6 +1456,65 @@ ipcMain.handle('sprint:finish', async () => {
       error: error?.message || 'The archive could not be sealed.',
       archived: 0,
     }
+  }
+})
+
+ipcMain.handle('cleanup:scan', async () => {
+  if (scanIsRunning) {
+    return { ok: false, error: 'Finish the current sweep before cleaning junk.' }
+  }
+  if (cleanupIsRunning) {
+    return { ok: false, error: 'A junk scan is already running.' }
+  }
+
+  cleanupIsRunning = true
+  try {
+    const targets = await cleanup.discoverTargets()
+    const result = await cleanup.scanTargets(targets)
+    cleanupState = { candidates: result.candidates, scannedAt: Date.now() }
+    return {
+      ok: true,
+      files: result.files,
+      bytes: result.bytes,
+      groups: result.groups,
+      truncated: result.truncated,
+      targets: result.targetCount,
+    }
+  } catch (error) {
+    console.error('Junk scan failed:', error)
+    return { ok: false, error: 'The junk scan hit a problem. Nothing was deleted.' }
+  } finally {
+    cleanupIsRunning = false
+  }
+})
+
+ipcMain.handle('cleanup:run', async () => {
+  if (scanIsRunning) {
+    return { ok: false, error: 'Finish the current sweep before cleaning junk.' }
+  }
+  if (cleanupIsRunning) {
+    return { ok: false, error: 'A junk clean is already running.' }
+  }
+
+  cleanupIsRunning = true
+  try {
+    const state = cleanupState
+    cleanupState = null
+
+    if (!state) {
+      return { ok: false, error: 'Run a fresh junk scan first.' }
+    }
+    if (Date.now() - state.scannedAt > CLEANUP_TTL_MS) {
+      return { ok: false, error: 'That junk scan is stale. Check again before cleaning.' }
+    }
+
+    const result = await cleanup.deleteCandidates(state.candidates)
+    return { ok: true, ...result }
+  } catch (error) {
+    console.error('Junk clean failed:', error)
+    return { ok: false, error: 'The clean hit a problem. Some files may remain.' }
+  } finally {
+    cleanupIsRunning = false
   }
 })
 

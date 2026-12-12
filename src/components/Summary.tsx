@@ -2,6 +2,7 @@ import {
   Archive,
   ArrowRight,
   CalendarCheck2,
+  Eraser,
   Flame,
   FolderPlus,
   HardDrive,
@@ -23,6 +24,7 @@ interface SummaryProps {
   archive: SprintFinishResult | null
   onSweepAgain: () => void
   onChooseFolders: () => void
+  onAutoClean: () => void
 }
 
 export function Summary({
@@ -33,6 +35,7 @@ export function Summary({
   archive,
   onSweepAgain,
   onChooseFolders,
+  onAutoClean,
 }: SummaryProps) {
   const empty = session.reviewed === 0 && (meta?.shownCandidates ?? 0) === 0
   const keptOnly = session.reviewed > 0 && session.trashed === 0
@@ -185,6 +188,10 @@ export function Summary({
         <button type="button" className="button button-ghost" onClick={onChooseFolders}>
           <FolderPlus size={17} />
           Change folders
+        </button>
+        <button type="button" className="button button-ghost" onClick={onAutoClean}>
+          <Eraser size={17} />
+          Quick clean
         </button>
       </div>
 

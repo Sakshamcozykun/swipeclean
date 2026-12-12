@@ -216,6 +216,31 @@ ipcMain.handle('scan:start', async () => {
 })
 
 ipcMain.handle('scan:cancel', async () => true)
+
+ipcMain.handle('cleanup:scan', async () => {
+  await new Promise((resolve) => setTimeout(resolve, 700))
+  return {
+    ok: true,
+    files: 3164,
+    bytes: 2_684_354_560,
+    truncated: false,
+    targets: 14,
+    groups: [
+      { id: 'browser', label: 'Browser cache', files: 1480, bytes: 1_342_177_280 },
+      { id: 'temp', label: 'Temp files', files: 1120, bytes: 872_415_232 },
+      { id: 'app', label: 'App & shader cache', files: 412, bytes: 402_653_184 },
+      { id: 'reports', label: 'Crash & error reports', files: 96, bytes: 48_234_496 },
+      { id: 'internet', label: 'Windows internet cache', files: 56, bytes: 18_874_368 },
+    ],
+  }
+})
+
+ipcMain.handle('cleanup:run', async () => ({
+  ok: true,
+  deleted: 3140,
+  bytes: 2_654_208_000,
+  skipped: 24,
+}))
 ipcMain.handle('file:trash', async () => ({ ok: true }))
 ipcMain.handle('file:reveal', async () => ({ ok: true }))
 ipcMain.handle('file:thumbnail', async (_event, filePath) => {
@@ -266,7 +291,10 @@ app.whenReady().then(async () => {
   await win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'))
   await wait(1200)
 
-  if (scene === 'setup') {
+  if (scene === 'autoclean') {
+    await click('.quick-clean-button')
+    await wait(1400)
+  } else if (scene === 'setup') {
     await click('.button-ghost')
     await wait(500)
     await click('.button-primary')

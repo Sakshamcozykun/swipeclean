@@ -11,6 +11,8 @@ contextBridge.exposeInMainWorld('swipeclean', {
   listDrives: () => ipcRenderer.invoke('drives:list'),
   pickArchivePath: (defaultName) => ipcRenderer.invoke('archive:pick', defaultName),
   finishSprint: () => ipcRenderer.invoke('sprint:finish'),
+  scanCleanup: () => ipcRenderer.invoke('cleanup:scan'),
+  runCleanup: () => ipcRenderer.invoke('cleanup:run'),
   onScanProgress: (callback) => {
     const listener = (_event, payload) => callback(payload)
     ipcRenderer.on('scan:progress', listener)

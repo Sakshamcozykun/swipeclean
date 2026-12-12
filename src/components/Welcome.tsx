@@ -1,6 +1,7 @@
 import {
   ArrowRight,
   Check,
+  Eraser,
   Flame,
   FolderPlus,
   Image as ImageIcon,
@@ -15,9 +16,10 @@ interface WelcomeProps {
   folders: string[]
   onPickFolders: () => void
   onStartScan: () => void
+  onAutoClean: () => void
 }
 
-export function Welcome({ folders, onPickFolders, onStartScan }: WelcomeProps) {
+export function Welcome({ folders, onPickFolders, onStartScan, onAutoClean }: WelcomeProps) {
   const hasFolders = folders.length > 0
 
   return (
@@ -74,6 +76,20 @@ export function Welcome({ folders, onPickFolders, onStartScan }: WelcomeProps) {
           <ShieldCheck size={15} />
           Choose Recycle Bin or a ZIP archive before every sprint. Sensitive system files are
           always skipped.
+        </div>
+
+        <div className="quick-clean">
+          <span className="quick-clean-icon">
+            <Eraser size={18} />
+          </span>
+          <div className="quick-clean-copy">
+            <strong>Quick clean</strong>
+            <p>Temp files, browser cache, shader cache, and crash reports in one pass.</p>
+          </div>
+          <button type="button" className="quick-clean-button" onClick={onAutoClean}>
+            Auto clean
+            <ArrowRight size={14} />
+          </button>
         </div>
 
         <div className="steps">

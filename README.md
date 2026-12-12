@@ -57,6 +57,27 @@ subfolder.
 - **ZIP archive** — discarded items are packed into one `.zip`. Originals are deleted only after
   the archive finalises successfully. If sealing fails, the originals are left untouched.
 
+## Quick clean in one click
+
+The **Auto clean** button on the welcome screen (and **Quick clean** on the summary) scans the
+standard junk locations and removes what it finds in a single pass:
+
+- Windows and app **temp folders**
+- **Browser caches** for Chrome, Edge, Brave, Vivaldi, and Firefox
+- **Shader caches** for Direct3D, NVIDIA, AMD, and Intel
+- **Crash dumps** and Windows Error Reporting queues
+- **Windows internet cache**
+
+Nothing is deleted until you confirm the total. The modal lists every group with its file count and
+size, and files that are in use, newer than an hour, or changed since the scan are skipped rather
+than forced. Junk deletion is permanent and does not use the Recycle Bin.
+
+![Quick clean](docs/autoclean.png)
+
+Quick clean only touches the cache folders above. Documents, Downloads, pictures, app data,
+passwords, cookies, browsing history, bookmarks, and system files are never included, and whole
+folders are never removed — only individual files inside the known cache locations.
+
 ## Why it is safe
 
 - **Scan-bound candidates.** Only items found in the current sweep can be discarded.
@@ -77,6 +98,7 @@ subfolder.
 - Folder-pack detection with explicit all-or-nothing copy
 - Reviewed-item memory per folder
 - Recycle Bin and ZIP discard destinations, picked per sprint
+- One-click quick clean for temp files, browser/shader caches, and crash reports
 - Drag, keyboard, and button controls
 - Thumbnails for images, videos, and documents
 - Combo multiplier, XP, a slower level curve, level-up celebration, confetti, and synthesized
@@ -105,6 +127,7 @@ The installer is written to `release\SwipeClean-Setup-<version>.exe`.
 
 ```
 electron/main.cjs       window, scanner, scopes, packs, review ledger, Recycle Bin/ZIP IPC
+electron/cleanup.cjs    junk discovery, cache scanning, and safe batch deletion
 electron/preload.cjs    context-bridge API exposed to the renderer
 src/App.tsx             app phases, scan requests, decisions, profile updates, toasts
 src/components/         welcome, sprint setup, scanning, deck, sidebar, summary, overlays

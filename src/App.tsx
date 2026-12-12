@@ -9,7 +9,9 @@ import { LevelUp } from './components/LevelUp'
 import { Confetti } from './components/Confetti'
 import { Toast } from './components/Toast'
 import { SprintSetup } from './components/SprintSetup'
+import { AutoClean } from './components/AutoClean'
 import type {
+  CleanupRunResult,
   DecisionAction,
   DecisionResult,
   DriveInfo,
@@ -70,6 +72,7 @@ export default function App() {
   const [settings, setSettings] = useState<ScanSettings>(() => loadSettings())
   const [drives, setDrives] = useState<DriveInfo[]>([])
   const [setupOpen, setSetupOpen] = useState(false)
+  const [autoCleanOpen, setAutoCleanOpen] = useState(false)
   const [phase, setPhase] = useState<AppPhase>('welcome')
   const [queue, setQueue] = useState<ScannedFile[]>([])
   const [index, setIndex] = useState(0)
@@ -623,6 +626,41 @@ export default function App() {
     setSetupOpen(true)
   }, [])
 
+  const openAutoClean = useCallback(() => {
+    playClickSound()
+    setAutoCleanOpen(true)
+  }, [])
+
+  const handleAutoCleaned = useCallback(
+    (result: CleanupRunResult) => {
+      const deleted = result.deleted ?? 0
+      const bytes = result.bytes ?? 0
+
+      if (deleted > 0) {
+        playCompleteSound()
+        setConfettiBurst((value) => value + 1)
+        showToast(
+          {
+            tone: 'success',
+            title: `${formatBytes(bytes)} of junk cleared`,
+            detail: `${deleted} temp/cache file${deleted === 1 ? '' : 's'} removed`,
+          },
+          4600,
+        )
+      } else {
+        showToast(
+          {
+            tone: 'info',
+            title: 'Nothing removed',
+            detail: 'Everything was in use or had changed. Try again in a little while.',
+          },
+          4200,
+        )
+      }
+    },
+    [showToast],
+  )
+
   const scanTargets =
     settings.scope === 'drive'
       ? [settings.drive ? settings.drive.replace(/[\\/]+$/, '') : 'Entire drive']
@@ -651,6 +689,7 @@ export default function App() {
               folders={folders}
               onPickFolders={handlePickFolders}
               onStartScan={openSetup}
+              onAutoClean={openAutoClean}
             />
           )}
 
@@ -686,6 +725,7 @@ export default function App() {
               archive={archive}
               onSweepAgain={openSetup}
               onChooseFolders={handleChooseFolders}
+              onAutoClean={openAutoClean}
             />
           )}
         </main>
@@ -699,6 +739,12 @@ export default function App() {
         onClose={() => setSetupOpen(false)}
         onPickFolders={handlePickFolders}
         onStart={(next) => void startScan(next)}
+      />
+
+      <AutoClean
+        open={autoCleanOpen}
+        onClose={() => setAutoCleanOpen(false)}
+        onCleaned={handleAutoCleaned}
       />
 
       <Toast toast={toast} />
