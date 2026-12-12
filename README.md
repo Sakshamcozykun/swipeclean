@@ -26,6 +26,8 @@ keep a daily streak, and watch the reclaimed space add up.
 - **Entire drive** — a full drive walk with system locations skipped.
 - **Filters** — file type, minimum size (10 MB through 5 GB), and last-touched age (30 days
   through 2+ years). Filters apply to folder packs too, but choosing a file type hides packs.
+- **Deck order** — best match, largest first, oldest first, newest first, or name A–Z. Set it per
+  sprint alongside the filters.
 
 Sweeps are bounded so they stay predictable: up to 40,000 files and 20,000 folders are walked,
 and the top 300 candidates are dealt into the deck.
@@ -70,6 +72,7 @@ subfolder.
 
 - Saved folder list plus full-device and entire-drive scopes
 - Type, size, and age filters
+- Deck ordering by best match, largest, oldest, newest, or name
 - Recursive scan with live progress, cancellation, and a scored candidate deck
 - Folder-pack detection with explicit all-or-nothing copy
 - Reviewed-item memory per folder

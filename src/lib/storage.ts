@@ -24,6 +24,14 @@ export const AGE_OPTIONS = [
   { label: '2+ years old', value: 730 },
 ] as const
 
+export const SORT_OPTIONS = [
+  { id: 'best', label: 'Best match' },
+  { id: 'largest', label: 'Largest first' },
+  { id: 'oldest', label: 'Oldest first' },
+  { id: 'newest', label: 'Newest first' },
+  { id: 'name', label: 'Name A–Z' },
+] as const
+
 export function createDefaultSettings(): ScanSettings {
   return {
     scope: 'folders',
@@ -33,6 +41,7 @@ export function createDefaultSettings(): ScanSettings {
     categories: [],
     minBytes: 0,
     olderThanDays: 0,
+    sortBy: 'best',
   }
 }
 
@@ -47,6 +56,13 @@ export function loadSettings(): ScanSettings {
     const scope =
       parsed.scope === 'device' || parsed.scope === 'drive' ? parsed.scope : 'folders'
     const destination = parsed.destination === 'zip' ? 'zip' : 'recycle'
+    const sortBy =
+      parsed.sortBy === 'largest' ||
+      parsed.sortBy === 'oldest' ||
+      parsed.sortBy === 'newest' ||
+      parsed.sortBy === 'name'
+        ? parsed.sortBy
+        : 'best'
     const categories = Array.isArray(parsed.categories)
       ? [...new Set(parsed.categories.filter((item): item is ScanSettings['categories'][number] => typeof item === 'string'))]
       : []
@@ -65,6 +81,7 @@ export function loadSettings(): ScanSettings {
         typeof parsed.olderThanDays === 'number' && Number.isFinite(parsed.olderThanDays)
           ? Math.max(0, parsed.olderThanDays)
           : 0,
+      sortBy,
     }
   } catch {
     return defaults

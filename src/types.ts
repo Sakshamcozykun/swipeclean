@@ -48,6 +48,7 @@ export interface ScanMeta {
   destination: DiscardDestination
   archivePath: string | null
   scope: ScanScope
+  sortBy: ScanSort
   bundles: number
 }
 
@@ -58,6 +59,7 @@ export interface RejectedFolder {
 
 export type ScanScope = 'folders' | 'device' | 'drive'
 export type DiscardDestination = 'recycle' | 'zip'
+export type ScanSort = 'best' | 'largest' | 'oldest' | 'newest' | 'name'
 
 export interface ScanFilters {
   categories: FileCategory[]
@@ -72,6 +74,7 @@ export interface ScanRequest {
   filters: ScanFilters
   destination: DiscardDestination
   archivePath: string | null
+  sortBy: ScanSort
 }
 
 /** Renderer-side sprint settings, persisted between runs. */
@@ -83,6 +86,7 @@ export interface ScanSettings {
   categories: FileCategory[]
   minBytes: number
   olderThanDays: number
+  sortBy: ScanSort
 }
 
 export type ScanResponse =

@@ -343,6 +343,7 @@ export default function App() {
         },
         destination: effectiveSettings.destination,
         archivePath: effectiveSettings.archivePath,
+        sortBy: effectiveSettings.sortBy,
       }
 
       scanningRef.current = true

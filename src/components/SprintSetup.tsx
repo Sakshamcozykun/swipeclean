@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import {
   Archive,
   ArrowRight,
+  ArrowUpDown,
   CalendarDays,
   Check,
   FileType2,
@@ -25,7 +26,7 @@ import type {
   ScanScope,
   ScanSettings,
 } from '../types'
-import { AGE_OPTIONS, MIN_SIZE_OPTIONS } from '../lib/storage'
+import { AGE_OPTIONS, MIN_SIZE_OPTIONS, SORT_OPTIONS } from '../lib/storage'
 import { basename, formatBytes } from '../lib/format'
 
 interface SprintSetupProps {
@@ -330,6 +331,26 @@ export function SprintSetup({
                 >
                   {AGE_OPTIONS.map((option) => (
                     <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="filter-group">
+                <span className="filter-label">
+                  <ArrowUpDown size={13} />
+                  Deck order
+                </span>
+                <select
+                  className="setup-select"
+                  value={settings.sortBy}
+                  onChange={(event) =>
+                    patch({ sortBy: event.target.value as ScanSettings['sortBy'] })
+                  }
+                >
+                  {SORT_OPTIONS.map((option) => (
+                    <option key={option.id} value={option.id}>
                       {option.label}
                     </option>
                   ))}

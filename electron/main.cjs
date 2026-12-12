@@ -659,6 +659,32 @@ function normalizeFilters(rawFilters) {
   return { categories, minBytes, olderThanDays }
 }
 
+const SORT_MODES = new Set(['best', 'largest', 'oldest', 'newest', 'name'])
+
+function normalizeSort(value) {
+  return SORT_MODES.has(value) ? value : 'best'
+}
+
+function candidateComparator(sortBy) {
+  const byName = (a, b) =>
+    a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }) ||
+    b.size - a.size
+
+  if (sortBy === 'largest') {
+    return (a, b) => b.size - a.size || b.score - a.score || byName(a, b)
+  }
+  if (sortBy === 'oldest') {
+    return (a, b) => a.modifiedAt - b.modifiedAt || b.size - a.size
+  }
+  if (sortBy === 'newest') {
+    return (a, b) => b.modifiedAt - a.modifiedAt || b.size - a.size
+  }
+  if (sortBy === 'name') {
+    return byName
+  }
+  return (a, b) => b.score - a.score || b.size - a.size
+}
+
 /* ------------------------------------------------------------------ */
 /* ZIP archive sink                                                    */
 /* ------------------------------------------------------------------ */
@@ -821,6 +847,7 @@ async function scanFolders(event, request) {
   }
 
   const filters = normalizeFilters(request.filters)
+  const sortBy = normalizeSort(request.sortBy)
   const destination = request.destination === 'zip' ? 'zip' : 'recycle'
   let archivePath = null
   if (destination === 'zip') {
@@ -1116,7 +1143,7 @@ async function scanFolders(event, request) {
       })
 
     const candidates = [...fileCandidates, ...folderCandidates]
-      .sort((a, b) => b.score - a.score || b.size - a.size)
+      .sort(candidateComparator(sortBy))
       .slice(0, MAX_CANDIDATES)
 
     scannedMeta = new Map(
@@ -1170,6 +1197,7 @@ async function scanFolders(event, request) {
         destination,
         archivePath,
         scope: request.scope === 'device' || request.scope === 'drive' ? request.scope : 'folders',
+        sortBy,
         bundles: folderCandidates.length,
       },
     }
