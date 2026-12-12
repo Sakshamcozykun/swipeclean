@@ -62,7 +62,7 @@ export interface LevelInfo {
 }
 
 export function levelInfo(xp: number): LevelInfo {
-  const step = 140
+  const step = 420
   const safeXp = Math.max(0, xp)
   const level = Math.floor(Math.sqrt(safeXp / step)) + 1
   const currentFloor = step * (level - 1) ** 2
@@ -100,6 +100,7 @@ export function categoryLabel(category: FileCategory): string {
     archive: 'Archive',
     installer: 'Installer',
     code: 'Project file',
+    folder: 'Folder pack',
     other: 'File',
   }
   return labels[category]

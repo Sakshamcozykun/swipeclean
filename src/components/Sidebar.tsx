@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
 import {
+  Archive,
   CalendarCheck2,
   Flame,
   Folder,
@@ -11,7 +12,7 @@ import {
   VolumeX,
   X,
 } from 'lucide-react'
-import type { Profile } from '../types'
+import type { DiscardDestination, Profile } from '../types'
 import { basename, formatNumber, levelInfo, shortPath } from '../lib/format'
 import { DAILY_GOAL } from '../lib/storage'
 
@@ -21,6 +22,7 @@ interface SidebarProps {
   folders: string[]
   profile: Profile
   phase: AppPhase
+  destination: DiscardDestination
   onAddFolder: () => void
   onRemoveFolder: (folder: string) => void
   onToggleSound: () => void
@@ -30,6 +32,7 @@ export function Sidebar({
   folders,
   profile,
   phase,
+  destination,
   onAddFolder,
   onRemoveFolder,
   onToggleSound,
@@ -164,8 +167,10 @@ export function Sidebar({
 
       <footer className="sidebar-footer">
         <p className="safety-line">
-          <ShieldCheck size={14} />
-          Left swipes go to the Recycle Bin.
+          {destination === 'zip' ? <Archive size={14} /> : <ShieldCheck size={14} />}
+          {destination === 'zip'
+            ? 'Left swipes are packed into this sprint’s ZIP.'
+            : 'Left swipes go to the Recycle Bin.'}
         </p>
         <button
           type="button"

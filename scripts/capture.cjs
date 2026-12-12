@@ -141,18 +141,43 @@ const files = [
 
 const summaryFiles = files.slice(0, 3)
 
+const bundleFile = {
+  id: 'C:\\Users\\HP\\Downloads\\GamePack',
+  path: 'C:\\Users\\HP\\Downloads\\GamePack',
+  name: 'GamePack',
+  extension: 'folder',
+  category: 'folder',
+  size: 18_432_000_000,
+  modifiedAt: now - 700 * 86_400_000,
+  ageDays: 700,
+  duplicateCount: 1,
+  score: 98,
+  reasons: ['Folder pack · 1,284 files', '17.2 GB together'],
+  folderName: 'Downloads',
+  relativePath: 'GamePack',
+  rootName: 'Downloads',
+  isFolder: true,
+  fileCount: 1284,
+  partial: false,
+}
+
 const meta = {
   scannedFiles: 1284,
   candidateCount: 38,
   shownCandidates: files.length,
   foldersScanned: 64,
   skipped: 12,
+  reviewedSkipped: 0,
   potentialBytes: files.reduce((total, file) => total + file.size, 0),
   roots,
   truncated: false,
   elapsedMs: 2320,
   createdAt: new Date().toISOString(),
   dailyGoal: 10,
+  destination: 'recycle',
+  archivePath: null,
+  scope: 'folders',
+  bundles: 0,
 }
 
 function svgThumb(label, first, second) {
@@ -174,10 +199,14 @@ function svgThumb(label, first, second) {
 }
 
 ipcMain.handle('folders:pick', async () => ({ paths: roots, rejected: [] }))
+ipcMain.handle('drives:list', async () => [])
+ipcMain.handle('review:record', async () => true)
+ipcMain.handle('archive:pick', async () => null)
+ipcMain.handle('sprint:finish', async () => ({ ok: true, archivePath: null, archived: 0 }))
 
 ipcMain.handle('scan:start', async () => {
   await new Promise((resolve) => setTimeout(resolve, scene === 'scanning' ? 12000 : 450))
-  const selected = scene === 'summary' ? summaryFiles : files
+  const selected = scene === 'summary' ? summaryFiles : scene === 'bundle' ? [bundleFile] : files
   return {
     ok: true,
     files: selected,
@@ -237,18 +266,18 @@ app.whenReady().then(async () => {
   await win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'))
   await wait(1200)
 
-  if (scene !== 'welcome' && scene !== 'scanning') {
+  if (scene === 'setup') {
+    await click('.button-ghost')
+    await wait(500)
     await click('.button-primary')
-    await wait(300)
+    await wait(2000)
+  } else if (scene !== 'welcome') {
+    await click('.button-ghost')
+    await wait(500)
     await click('.button-primary')
-    await wait(1200)
-  }
-
-  if (scene === 'scanning') {
-    await click('.button-primary')
-    await wait(300)
-    await click('.button-primary')
-    await wait(2600)
+    await wait(400)
+    await click('.setup-foot .button-primary')
+    await wait(scene === 'scanning' ? 2600 : 1200)
   }
 
   if (scene === 'deck') {
@@ -281,6 +310,7 @@ app.whenReady().then(async () => {
       runView: Boolean(runView),
       cards: document.querySelectorAll('.swipe-card').length,
       summary: Boolean(document.querySelector('.summary')),
+      setup: Boolean(document.querySelector('.setup-card')),
       welcome: Boolean(document.querySelector('.welcome')),
       workspaceText: workspace ? workspace.innerText.slice(0, 300) : null,
       workspaceScrollTop: workspace ? workspace.scrollTop : null,

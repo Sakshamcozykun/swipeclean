@@ -1,34 +1,85 @@
 # SwipeClean
 
-A gamified Windows file cleaner. Pick the folders you want to tame, and SwipeClean surfaces the
-clutter it finds as a Tinder-style deck. Swipe left (or press `←`) to send a file to the Recycle
-Bin, swipe right (or press `→`) to keep it. Build combos, earn XP, collect daily streaks, and
-watch the reclaimed space add up.
+A gamified Windows file cleaner. Point it at the folders that need taming — or at the whole
+device or an entire drive — and SwipeClean deals the clutter it finds into a Tinder-style deck.
+Swipe left (or press `←`) to discard, swipe right (or press `→`) to keep. Build combos, earn XP,
+keep a daily streak, and watch the reclaimed space add up.
 
 ![SwipeClean deck](docs/deck.png)
 
+## How a sprint works
+
+1. **Set the rules.** Choose what to scan, filter by file type, size, or age, then pick where
+   discarded material goes for this sprint: the Recycle Bin or a ZIP archive.
+2. **Swipe the deck.** Every card is scored from size, age, duplicates, and clutter clues. Folder
+   packs are treated as all-or-nothing units.
+3. **See the damage.** The summary shows items discarded, space reclaimed, best combo, XP earned,
+   and where the archive landed.
+
+![Sprint setup](docs/setup.png)
+
+## Scan scopes and filters
+
+- **My folders** — any mix of up to 12 folders you pick.
+- **Full device** — your standard user folders (Desktop, Documents, Downloads, Pictures, Music,
+  Videos) on every fixed drive.
+- **Entire drive** — a full drive walk with system locations skipped.
+- **Filters** — file type, minimum size (10 MB through 5 GB), and last-touched age (30 days
+  through 2+ years). Filters apply to folder packs too, but choosing a file type hides packs.
+
+Sweeps are bounded so they stay predictable: up to 40,000 files and 20,000 folders are walked,
+and the top 300 candidates are dealt into the deck.
+
+## Folder packs stay together
+
+Game, app, and project folders are detected from marker files, executables, content folders, and
+recognisable folder names. They appear as a single **folder pack** card with the file count and
+combined size. A pack is one decision — every file inside stays or goes together. Individual files
+inside a pack are never offered for separate deletion. Ordinary photo, document, and music folders
+stay as individual files.
+
+![Folder pack](docs/bundle.png)
+
+## Reviewed items are remembered
+
+Decisions are written to a `.swipeclean/reviewed.json` ledger inside each selected folder (for
+entire-drive scans, the ledger lives in the app's user-data folder). The next sweep skips anything
+you already judged, as long as its size and modified time still match. Changed files resurface so
+you can look again. To forget a folder's history, close SwipeClean and delete its `.swipeclean`
+subfolder.
+
+## Discard destination, chosen every sprint
+
+- **Recycle Bin** — the safe default. Files and folder packs go through `shell.trashItem`, so
+  Windows can restore them.
+- **ZIP archive** — discarded items are packed into one `.zip`. Originals are deleted only after
+  the archive finalises successfully. If sealing fails, the originals are left untouched.
+
 ## Why it is safe
 
-- **Files only.** SwipeClean never deletes folders, shortcuts, or system items.
-- **Recycle Bin only.** Deleted files go through `shell.trashItem`, so Windows can restore them.
-- **Scan-bound picks.** Only files found in the current sweep can be recycled.
-- **Re-validated before the move.** Size and modified time are checked again before trashing, so
-  a file that changed mid-sweep is rejected instead of removed.
-- **Sensitive locations skipped.** Drive roots, Windows, Program Files, ProgramData, AppData
-  roots, Recycle Bin folders, dot-folders, `node_modules`, and hidden/system files are ignored.
-- **Bounded work.** Up to 40,000 files are inspected per sweep and the top 300 candidates are
-  shown, keeping memory and scan times predictable.
+- **Scan-bound candidates.** Only items found in the current sweep can be discarded.
+- **Re-validated before the move.** File size and modified time, and folder-pack file count and
+  size, are checked again before discarding. Changed items are rejected.
+- **Sensitive locations skipped.** Windows, WindowsApps, Program Files, ProgramData, AppData
+  roots, Recycle Bin folders, System Volume Information, recovery/installer staging folders,
+  dot-folders, `node_modules`, junctions/symlinks, and known system files are never candidates.
+- **Bounded work.** File, folder, and candidate limits keep memory and scan time predictable.
+- **Local only.** No accounts, no telemetry, no network calls.
 
 ## Features
 
-- Folder picker with saved folder list
+- Saved folder list plus full-device and entire-drive scopes
+- Type, size, and age filters
 - Recursive scan with live progress, cancellation, and a scored candidate deck
-- Drag, keyboard, and button controls for trash / keep
+- Folder-pack detection with explicit all-or-nothing copy
+- Reviewed-item memory per folder
+- Recycle Bin and ZIP discard destinations, picked per sprint
+- Drag, keyboard, and button controls
 - Thumbnails for images, videos, and documents
-- Combo multiplier, XP, levels, level-up celebration, confetti, and synthesized sound effects
+- Combo multiplier, XP, a slower level curve, level-up celebration, confetti, and synthesized
+  sound effects
 - Daily quest (10 files) and a daily cleanup streak
-- Session summary with reclaimed space, best combo, and XP earned
-- Local-only profile storage; no accounts, no network calls
+- Session summary with reclaimed space, best combo, XP, and archive status
 
 ## Run it
 
@@ -50,17 +101,19 @@ The installer is written to `release\SwipeClean-Setup-<version>.exe`.
 ## Project layout
 
 ```
-electron/main.cjs      window, scanner, safety checks, Recycle Bin IPC, thumbnails
-electron/preload.cjs   context-bridge API exposed to the renderer
-src/App.tsx            app phases, scoring, profile updates, toasts
-src/components/        welcome, scanning, deck, sidebar, summary, overlays
-src/lib/               formatting, storage, sound
-src/styles.css         the whole dark-arcade visual system
-scripts/make-icon.ps1  regenerates build/icon.ico and build/icon.png
+electron/main.cjs       window, scanner, scopes, packs, review ledger, Recycle Bin/ZIP IPC
+electron/preload.cjs    context-bridge API exposed to the renderer
+src/App.tsx             app phases, scan requests, decisions, profile updates, toasts
+src/components/         welcome, sprint setup, scanning, deck, sidebar, summary, overlays
+src/lib/                formatting, level curve, storage, sound
+src/styles.css          the whole dark-arcade visual system
+scripts/make-icon.ps1   regenerates build/icon.ico and build/icon.png
 ```
 
 ## Notes
 
 - The UI is designed for the 1240×840 default window and stays usable down to 1040×700.
-- Profile, folders, XP, and streak data are stored in `localStorage` on this machine.
+- Profile, folders, sprint settings, XP, and streak data are stored in `localStorage` on this
+  machine.
+- ZIP mode needs free space for both the archive and the originals until sealing completes.
 - Sound can be muted from the sidebar footer.

@@ -1,10 +1,83 @@
-import type { Profile } from '../types'
+import type { Profile, ScanSettings } from '../types'
 import { dayKey, daysBetween } from './format'
 
 const PROFILE_KEY = 'swipeclean.profile.v1'
 const FOLDERS_KEY = 'swipeclean.folders.v1'
+const SETTINGS_KEY = 'swipeclean.settings.v1'
 
 export const DAILY_GOAL = 10
+
+export const MIN_SIZE_OPTIONS = [
+  { label: 'Any size', value: 0 },
+  { label: '10 MB+', value: 10 * 1024 ** 2 },
+  { label: '100 MB+', value: 100 * 1024 ** 2 },
+  { label: '500 MB+', value: 500 * 1024 ** 2 },
+  { label: '1 GB+', value: 1024 ** 3 },
+  { label: '5 GB+', value: 5 * 1024 ** 3 },
+] as const
+
+export const AGE_OPTIONS = [
+  { label: 'Any age', value: 0 },
+  { label: '30+ days old', value: 30 },
+  { label: '6+ months old', value: 182 },
+  { label: '1+ year old', value: 365 },
+  { label: '2+ years old', value: 730 },
+] as const
+
+export function createDefaultSettings(): ScanSettings {
+  return {
+    scope: 'folders',
+    drive: null,
+    destination: 'recycle',
+    archivePath: null,
+    categories: [],
+    minBytes: 0,
+    olderThanDays: 0,
+  }
+}
+
+export function loadSettings(): ScanSettings {
+  const defaults = createDefaultSettings()
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY)
+    if (!raw) return defaults
+    const parsed = JSON.parse(raw) as Partial<ScanSettings>
+    if (!parsed || typeof parsed !== 'object') return defaults
+
+    const scope =
+      parsed.scope === 'device' || parsed.scope === 'drive' ? parsed.scope : 'folders'
+    const destination = parsed.destination === 'zip' ? 'zip' : 'recycle'
+    const categories = Array.isArray(parsed.categories)
+      ? [...new Set(parsed.categories.filter((item): item is ScanSettings['categories'][number] => typeof item === 'string'))]
+      : []
+
+    return {
+      scope,
+      drive: typeof parsed.drive === 'string' ? parsed.drive : null,
+      destination,
+      archivePath: typeof parsed.archivePath === 'string' ? parsed.archivePath : null,
+      categories,
+      minBytes:
+        typeof parsed.minBytes === 'number' && Number.isFinite(parsed.minBytes)
+          ? Math.max(0, parsed.minBytes)
+          : 0,
+      olderThanDays:
+        typeof parsed.olderThanDays === 'number' && Number.isFinite(parsed.olderThanDays)
+          ? Math.max(0, parsed.olderThanDays)
+          : 0,
+    }
+  } catch {
+    return defaults
+  }
+}
+
+export function saveSettings(settings: ScanSettings): void {
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings))
+  } catch {
+    // Ignore persistence errors.
+  }
+}
 
 export function createDefaultProfile(): Profile {
   return {

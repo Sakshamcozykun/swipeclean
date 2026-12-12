@@ -6,6 +6,7 @@ export type FileCategory =
   | 'archive'
   | 'installer'
   | 'code'
+  | 'folder'
   | 'other'
 
 export interface ScannedFile {
@@ -23,6 +24,12 @@ export interface ScannedFile {
   folderName: string
   relativePath: string
   rootName: string
+  /** True when the item is a folder pack: every file inside moves together. */
+  isFolder?: boolean
+  /** Number of files inside a folder pack. */
+  fileCount?: number
+  /** True when a folder pack was too large to fully measure. */
+  partial?: boolean
 }
 
 export interface ScanMeta {
@@ -31,17 +38,51 @@ export interface ScanMeta {
   shownCandidates: number
   foldersScanned: number
   skipped: number
+  reviewedSkipped: number
   potentialBytes: number
   roots: string[]
   truncated: boolean
   elapsedMs: number
   createdAt: string
   dailyGoal: number
+  destination: DiscardDestination
+  archivePath: string | null
+  scope: ScanScope
+  bundles: number
 }
 
 export interface RejectedFolder {
   path: string
   reason: string
+}
+
+export type ScanScope = 'folders' | 'device' | 'drive'
+export type DiscardDestination = 'recycle' | 'zip'
+
+export interface ScanFilters {
+  categories: FileCategory[]
+  minBytes: number
+  olderThanDays: number
+}
+
+export interface ScanRequest {
+  folders: string[]
+  scope: ScanScope
+  drive: string | null
+  filters: ScanFilters
+  destination: DiscardDestination
+  archivePath: string | null
+}
+
+/** Renderer-side sprint settings, persisted between runs. */
+export interface ScanSettings {
+  scope: ScanScope
+  drive: string | null
+  destination: DiscardDestination
+  archivePath: string | null
+  categories: FileCategory[]
+  minBytes: number
+  olderThanDays: number
 }
 
 export type ScanResponse =
@@ -70,6 +111,29 @@ export interface TrashResult {
 
 export interface RevealResult {
   ok: boolean
+}
+
+export interface DriveInfo {
+  path: string
+  label: string
+  total: number
+  free: number
+}
+
+export interface ReviewEntry {
+  path: string
+  size: number
+  modifiedAt: number
+  decision: 'keep' | 'trash'
+  kind: 'file' | 'folder'
+  fileCount?: number
+}
+
+export interface SprintFinishResult {
+  ok: boolean
+  archivePath?: string | null
+  archived?: number
+  error?: string
 }
 
 export type ScanPhase = 'walking' | 'analyzing' | 'sorting' | 'done'
@@ -122,11 +186,15 @@ export interface ToastMessage {
 
 export interface SwipeCleanApi {
   pickFolders: () => Promise<PickFoldersResult>
-  startScan: (folders: string[]) => Promise<ScanResponse>
+  startScan: (request: ScanRequest) => Promise<ScanResponse>
   cancelScan: () => Promise<boolean>
-  trashFile: (filePath: string) => Promise<TrashResult>
+  trashFile: (filePath: string, kind: 'file' | 'folder') => Promise<TrashResult>
   getThumbnail: (filePath: string) => Promise<string | null>
   revealFile: (filePath: string) => Promise<RevealResult>
+  recordReview: (entry: ReviewEntry) => Promise<boolean>
+  listDrives: () => Promise<DriveInfo[]>
+  pickArchivePath: (defaultName?: string) => Promise<string | null>
+  finishSprint: () => Promise<SprintFinishResult>
   onScanProgress: (callback: (progress: ScanProgress) => void) => () => void
 }
 

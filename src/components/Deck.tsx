@@ -17,8 +17,10 @@ import {
   Film,
   Flame,
   FolderOpen,
+  FolderTree,
   HardDrive,
   Image as ImageIcon,
+  Lock,
   Music,
   Package,
   Sparkles,
@@ -28,6 +30,7 @@ import {
 import type {
   DecisionAction,
   DecisionResult,
+  DiscardDestination,
   FileCategory,
   ScannedFile,
   SessionStats,
@@ -56,6 +59,7 @@ interface DeckProps {
   index: number
   combo: number
   session: SessionStats
+  destination: DiscardDestination
   blocked: boolean
   onDecide: (action: DecisionAction, file: ScannedFile) => Promise<DecisionResult>
   onReveal: (file: ScannedFile) => void
@@ -70,6 +74,7 @@ const CATEGORY_ICONS: Record<FileCategory, typeof File> = {
   archive: Archive,
   installer: Package,
   code: Code2,
+  folder: FolderTree,
   other: File,
 }
 
@@ -81,6 +86,9 @@ function shouldLoadThumbnail(category: FileCategory): boolean {
 }
 
 function cardWhisper(file: ScannedFile): string {
+  if (file.isFolder) {
+    return 'Looks like an app, game, or project pack. Treat the whole thing as one call.'
+  }
   if (file.duplicateCount > 1) {
     return `You've got ${file.duplicateCount} copies. Keep the one that matters.`
   }
@@ -166,6 +174,7 @@ interface SwipeCardProps {
   drag: DragState
   busy: boolean
   blocked: boolean
+  zipMode: boolean
   onPointerDown: (event: ReactPointerEvent<HTMLElement>) => void
   onPointerMove: (event: ReactPointerEvent<HTMLElement>) => void
   onPointerUp: (event: ReactPointerEvent<HTMLElement>) => void
@@ -179,6 +188,7 @@ function SwipeCard({
   drag,
   busy,
   blocked,
+  zipMode,
   onPointerDown,
   onPointerMove,
   onPointerUp,
@@ -237,9 +247,9 @@ function SwipeCard({
             />
           ) : (
             <div className="card-art-fallback">
-              <span className="art-ext">{file.extension || 'FILE'}</span>
+              <span className="art-ext">{file.isFolder ? 'PACK' : file.extension || 'FILE'}</span>
               <span className="art-glyph">
-                <Icon size={74} strokeWidth={1.15} />
+                <Icon size={file.isFolder ? 66 : 74} strokeWidth={1.15} />
               </span>
               <span className="art-orbit art-orbit-one" />
               <span className="art-orbit art-orbit-two" />
@@ -257,7 +267,7 @@ function SwipeCard({
           <span className="card-size">{formatBytes(file.size)}</span>
         </div>
 
-        {file.duplicateCount > 1 && (
+        {file.duplicateCount > 1 && !file.isFolder && (
           <span className="duplicate-chip">×{file.duplicateCount} copies</span>
         )}
 
@@ -268,8 +278,14 @@ function SwipeCard({
               style={{ opacity: leftOpacity, transform: `rotate(-10deg) scale(${0.92 + leftOpacity * 0.08})` }}
               aria-hidden={!showLeftStamp}
             >
-              <Trash2 size={20} />
-              TRASH
+              {zipMode ? <Archive size={20} /> : <Trash2 size={20} />}
+              {zipMode
+                ? file.isFolder
+                  ? 'ARCHIVE PACK'
+                  : 'ARCHIVE'
+                : file.isFolder
+                  ? 'TRASH PACK'
+                  : 'TRASH'}
             </div>
             <div
               className="swipe-stamp swipe-stamp-keep"
@@ -277,7 +293,7 @@ function SwipeCard({
               aria-hidden={!showRightStamp}
             >
               <Check size={20} />
-              KEEP
+              {file.isFolder ? 'KEEP PACK' : 'KEEP'}
             </div>
           </>
         )}
@@ -310,6 +326,16 @@ function SwipeCard({
           {file.relativePath}
         </p>
 
+        {file.isFolder && (
+          <p className="bundle-note">
+            <Lock size={12} />
+            <span>
+              All {file.partial ? `${formatNumber(file.fileCount ?? 0)}+` : formatNumber(file.fileCount ?? 0)}{' '}
+              files in this folder stay or go together. Individual files are locked.
+            </span>
+          </p>
+        )}
+
         <div className="card-tags">
           {file.reasons.map((reason) => (
             <span key={reason}>{reason}</span>
@@ -326,7 +352,13 @@ function SwipeCard({
           <span className="meta-dot" />
           <span>{formatBytes(file.size)}</span>
           <span className="meta-dot" />
-          <span>{file.extension ? file.extension.toUpperCase() : 'FILE'}</span>
+          <span>
+            {file.isFolder
+              ? `${formatNumber(file.fileCount ?? 0)}${file.partial ? '+' : ''} files`
+              : file.extension
+                ? file.extension.toUpperCase()
+                : 'FILE'}
+          </span>
         </div>
       </div>
     </article>
@@ -338,11 +370,13 @@ export function Deck({
   index,
   combo,
   session,
+  destination,
   blocked,
   onDecide,
   onReveal,
   onEnd,
 }: DeckProps) {
+  const zipMode = destination === 'zip'
   const active = files[index]
   const visible = files.slice(index, index + 3)
   const total = files.length
@@ -495,7 +529,7 @@ export function Deck({
             Sweep in progress
           </div>
           <h1>Make the call.</h1>
-          <p>Left to recycle. Right to keep.</p>
+          <p>{zipMode ? 'Left to archive. Right to keep.' : 'Left to recycle. Right to keep.'}</p>
         </div>
 
         <div className="run-metrics">
@@ -517,7 +551,7 @@ export function Deck({
             </span>
             <span className="metric-copy">
               <strong>{formatNumber(session.trashed)}</strong>
-              <small>recycled</small>
+              <small>{zipMode ? 'archived' : 'recycled'}</small>
             </span>
           </div>
 
@@ -569,6 +603,7 @@ export function Deck({
                     drag={drag}
                     busy={busy}
                     blocked={blocked}
+                    zipMode={zipMode}
                     onPointerDown={handlePointerDown}
                     onPointerMove={handlePointerMove}
                     onPointerUp={handlePointerEnd}
@@ -594,12 +629,12 @@ export function Deck({
             className="swipe-control trash-control"
             onClick={() => void trigger('left')}
             disabled={!active || busy || blocked}
-            aria-label="Move file to the Recycle Bin"
+            aria-label={zipMode ? 'Move file into the sprint archive' : 'Move file to the Recycle Bin'}
           >
             <Trash2 size={25} />
           </button>
           <span className="control-label">
-            <kbd>←</kbd> Trash
+            <kbd>←</kbd> {zipMode ? 'Archive' : 'Trash'}
           </span>
         </div>
 

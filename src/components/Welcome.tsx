@@ -35,33 +35,24 @@ export function Welcome({ folders, onPickFolders, onStartScan }: WelcomeProps) {
         </h1>
 
         <p className="lede">
-          Pick the folders you want to tame. SwipeClean digs through the pile,
-          then serves it up one file at a time. Left to recycle. Right to keep.
+          Pick folders, a whole drive, or the full device. SwipeClean digs through the pile,
+          then serves it up one file at a time. Left to discard. Right to keep. Game and app
+          folders are handled as all-or-nothing packs.
         </p>
 
         <div className="welcome-actions">
-          {hasFolders ? (
-            <button type="button" className="button button-primary" onClick={onStartScan}>
-              <ScanLine size={18} />
-              Start the sweep
-              <ArrowRight size={17} className="button-arrow" />
-            </button>
-          ) : (
-            <button type="button" className="button button-primary" onClick={onPickFolders}>
-              <FolderPlus size={18} />
-              Choose folders
-              <ArrowRight size={17} className="button-arrow" />
-            </button>
-          )}
-          {hasFolders && (
-            <button type="button" className="button button-ghost" onClick={onPickFolders}>
-              <FolderPlus size={17} />
-              Add folders
-            </button>
-          )}
+          <button type="button" className="button button-primary" onClick={onStartScan}>
+            <ScanLine size={18} />
+            {hasFolders ? 'Start the sweep' : 'Set up a sweep'}
+            <ArrowRight size={17} className="button-arrow" />
+          </button>
+          <button type="button" className="button button-ghost" onClick={onPickFolders}>
+            <FolderPlus size={17} />
+            {hasFolders ? 'Add folders' : 'Choose folders'}
+          </button>
         </div>
 
-        {hasFolders && (
+        {hasFolders ? (
           <div className="ready-strip">
             <span className="ready-dot" />
             <span>
@@ -73,33 +64,38 @@ export function Welcome({ folders, onPickFolders, onStartScan }: WelcomeProps) {
               {folders.length > 3 ? ` · +${folders.length - 3}` : ''}
             </span>
           </div>
+        ) : (
+          <p className="welcome-note">
+            No folders picked yet? You can still sweep the full device or an entire drive.
+          </p>
         )}
 
         <div className="safety-pill">
           <ShieldCheck size={15} />
-          Nothing is permanently deleted. Left swipes land in the Recycle Bin.
+          Choose Recycle Bin or a ZIP archive before every sprint. Sensitive system files are
+          always skipped.
         </div>
 
         <div className="steps">
           <div className="step">
             <span className="step-number">01</span>
             <div>
-              <strong>Choose your mess</strong>
-              <p>Point it at Downloads, your Desktop, or any folder that needs a reset.</p>
+              <strong>Set the hunting ground</strong>
+              <p>Your folders, the full device, or an entire drive — plus size, type, and age filters.</p>
             </div>
           </div>
           <div className="step">
             <span className="step-number">02</span>
             <div>
               <strong>Swipe the deck</strong>
-              <p>Left sends a file to the Recycle Bin. Right keeps it safely in place.</p>
+              <p>Left discards to the Recycle Bin or ZIP. Folder packs stay or go as one unit.</p>
             </div>
           </div>
           <div className="step">
             <span className="step-number">03</span>
             <div>
-              <strong>Stack the streak</strong>
-              <p>Chain left swipes for combos. Earn XP, level up, and keep the flame alive.</p>
+              <strong>Never judge twice</strong>
+              <p>Reviewed files are remembered in a .swipeclean ledger, so future sweeps skip them.</p>
             </div>
           </div>
         </div>
@@ -174,7 +170,7 @@ export function Welcome({ folders, onPickFolders, onStartScan }: WelcomeProps) {
           <ShieldCheck size={15} />
           <span>
             <strong>Safe by default</strong>
-            <small>Recycle Bin, always</small>
+            <small>Recycle Bin or ZIP</small>
           </span>
         </div>
       </div>

@@ -8,25 +8,32 @@ import { Summary } from './components/Summary'
 import { LevelUp } from './components/LevelUp'
 import { Confetti } from './components/Confetti'
 import { Toast } from './components/Toast'
+import { SprintSetup } from './components/SprintSetup'
 import type {
   DecisionAction,
   DecisionResult,
+  DriveInfo,
   Profile,
   ScanMeta,
   ScanProgress,
+  ScanRequest,
+  ScanSettings,
   ScannedFile,
   SessionStats,
+  SprintFinishResult,
   ToastMessage,
 } from './types'
-import { formatBytes, levelInfo, xpForTrash } from './lib/format'
+import { basename, formatBytes, levelInfo, xpForTrash } from './lib/format'
 import {
   DAILY_GOAL,
   applyTrashToProfile,
   loadFolders,
   loadProfile,
+  loadSettings,
   rollDailyProfile,
   saveFolders,
   saveProfile,
+  saveSettings,
 } from './lib/storage'
 import {
   playClickSound,
@@ -60,6 +67,9 @@ function delay(ms: number): Promise<void> {
 export default function App() {
   const [folders, setFolders] = useState<string[]>(() => loadFolders())
   const [profile, setProfile] = useState<Profile>(() => loadProfile())
+  const [settings, setSettings] = useState<ScanSettings>(() => loadSettings())
+  const [drives, setDrives] = useState<DriveInfo[]>([])
+  const [setupOpen, setSetupOpen] = useState(false)
   const [phase, setPhase] = useState<AppPhase>('welcome')
   const [queue, setQueue] = useState<ScannedFile[]>([])
   const [index, setIndex] = useState(0)
@@ -71,12 +81,14 @@ export default function App() {
   const [toast, setToast] = useState<ToastMessage | null>(null)
   const [levelUp, setLevelUp] = useState<number | null>(null)
   const [confettiBurst, setConfettiBurst] = useState(0)
+  const [archive, setArchive] = useState<SprintFinishResult | null>(null)
 
   const profileRef = useRef(profile)
   const comboRef = useRef(combo)
   const scanningRef = useRef(false)
   const toastTimerRef = useRef<number | null>(null)
   const summaryCelebratedRef = useRef(false)
+  const archiveFinishedRef = useRef(false)
 
   useEffect(() => {
     saveFolders(folders)
@@ -86,6 +98,10 @@ export default function App() {
     profileRef.current = profile
     saveProfile(profile)
   }, [profile])
+
+  useEffect(() => {
+    saveSettings(settings)
+  }, [settings])
 
   useEffect(() => {
     comboRef.current = combo
@@ -100,6 +116,17 @@ export default function App() {
     return window.swipeclean.onScanProgress((nextProgress) => {
       setScanProgress(nextProgress)
     })
+  }, [])
+
+  useEffect(() => {
+    if (!window.swipeclean) return
+    let cancelled = false
+    void window.swipeclean.listDrives().then((list) => {
+      if (!cancelled) setDrives(list)
+    })
+    return () => {
+      cancelled = true
+    }
   }, [])
 
   useEffect(() => {
@@ -144,6 +171,54 @@ export default function App() {
     },
     [],
   )
+
+  const finishArchive = useCallback(async () => {
+    if (!window.swipeclean || archiveFinishedRef.current) return
+    archiveFinishedRef.current = true
+
+    try {
+      const result = await window.swipeclean.finishSprint()
+      setArchive(result)
+      if (result.archivePath) {
+        if (result.ok) {
+          showToast(
+            {
+              tone: 'success',
+              title: 'ZIP archive sealed',
+              detail: `${basename(result.archivePath)} · ${result.archived} item${
+                result.archived === 1 ? '' : 's'
+              } packed`,
+            },
+            5200,
+          )
+        } else {
+          showToast(
+            {
+              tone: 'error',
+              title: 'Archive could not be sealed',
+              detail: result.error || 'Your originals were left untouched.',
+            },
+            6200,
+          )
+        }
+      }
+    } catch {
+      showToast(
+        {
+          tone: 'error',
+          title: 'Archive could not be sealed',
+          detail: 'Your originals were left untouched.',
+        },
+        6200,
+      )
+    }
+  }, [showToast])
+
+  useEffect(() => {
+    if (phase === 'summary') {
+      void finishArchive()
+    }
+  }, [phase, finishArchive])
 
   const handlePickFolders = useCallback(async () => {
     if (!window.swipeclean) return
@@ -206,12 +281,8 @@ export default function App() {
   )
 
   const startScan = useCallback(
-    async (targetFolders: string[]) => {
+    async (nextSettings: ScanSettings) => {
       if (scanningRef.current) return
-      if (targetFolders.length === 0) {
-        void handlePickFolders()
-        return
-      }
       if (!window.swipeclean) {
         showToast(
           {
@@ -224,8 +295,60 @@ export default function App() {
         return
       }
 
+      if (nextSettings.scope === 'folders' && folders.length === 0) {
+        void handlePickFolders()
+        return
+      }
+
+      if (nextSettings.scope === 'drive' && !nextSettings.drive) {
+        showToast(
+          {
+            tone: 'error',
+            title: 'Choose a drive',
+            detail: 'Entire-drive sweeps need to know which drive to walk.',
+          },
+          4200,
+        )
+        return
+      }
+
+      let archivePath = nextSettings.archivePath
+      if (nextSettings.destination === 'zip' && !archivePath) {
+        archivePath = await window.swipeclean.pickArchivePath()
+        if (!archivePath) {
+          showToast({
+            tone: 'info',
+            title: 'Sprint not started',
+            detail: 'Pick an archive location or switch to the Recycle Bin.',
+          })
+          return
+        }
+      }
+
+      const effectiveSettings: ScanSettings = {
+        ...nextSettings,
+        archivePath: nextSettings.destination === 'zip' ? archivePath : null,
+      }
+      setSettings(effectiveSettings)
+      setSetupOpen(false)
+
+      const request: ScanRequest = {
+        folders,
+        scope: effectiveSettings.scope,
+        drive: effectiveSettings.scope === 'drive' ? effectiveSettings.drive : null,
+        filters: {
+          categories: effectiveSettings.categories,
+          minBytes: effectiveSettings.minBytes,
+          olderThanDays: effectiveSettings.olderThanDays,
+        },
+        destination: effectiveSettings.destination,
+        archivePath: effectiveSettings.archivePath,
+      }
+
       scanningRef.current = true
       summaryCelebratedRef.current = false
+      archiveFinishedRef.current = false
+      setArchive(null)
       setCancelling(false)
       setPhase('scanning')
       setQueue([])
@@ -243,7 +366,7 @@ export default function App() {
       playClickSound()
 
       try {
-        const result = await window.swipeclean.startScan(targetFolders)
+        const result = await window.swipeclean.startScan(request)
 
         if (!result.ok) {
           setPhase('welcome')
@@ -302,7 +425,7 @@ export default function App() {
         setCancelling(false)
       }
     },
-    [handlePickFolders, showToast],
+    [folders, handlePickFolders, showToast],
   )
 
   const handleCancelScan = useCallback(async () => {
@@ -322,6 +445,18 @@ export default function App() {
         return { ok: false, error: 'Desktop shell unavailable.' }
       }
 
+      const kind = file.isFolder ? 'folder' : 'file'
+      const remember = (decision: 'keep' | 'trash') => {
+        void window.swipeclean.recordReview({
+          path: file.path,
+          size: file.size,
+          modifiedAt: file.modifiedAt,
+          decision,
+          kind,
+          fileCount: file.fileCount,
+        })
+      }
+
       if (action === 'keep') {
         const currentCombo = comboRef.current
         setCombo(0)
@@ -333,13 +468,14 @@ export default function App() {
           bestCombo: Math.max(current.bestCombo, currentCombo),
         }))
         setIndex((current) => current + 1)
+        remember('keep')
         playKeepSound()
         return { ok: true }
       }
 
       let result
       try {
-        result = await window.swipeclean.trashFile(file.path)
+        result = await window.swipeclean.trashFile(file.path, kind)
       } catch {
         result = { ok: false, error: 'Windows did not respond.' }
       }
@@ -349,7 +485,7 @@ export default function App() {
         showToast(
           {
             tone: 'error',
-            title: 'Could not recycle that file',
+            title: file.isFolder ? 'Could not discard that folder pack' : 'Could not recycle that file',
             detail: result.error || 'It has been left untouched.',
           },
           5200,
@@ -385,7 +521,11 @@ export default function App() {
         bestCombo: Math.max(current.bestCombo, nextCombo),
       }))
       setIndex((current) => current + 1)
+      remember('trash')
       playTrashSound()
+
+      const destination = scanMeta?.destination ?? settings.destination
+      const actionLabel = destination === 'zip' ? 'Packed for archive' : 'Sent to Recycle Bin'
 
       if (nextLevel > previousLevel) {
         setLevelUp(nextLevel)
@@ -395,7 +535,7 @@ export default function App() {
           {
             tone: 'success',
             title: `Level ${nextLevel} unlocked`,
-            detail: `+${xpGain} XP · ${formatBytes(file.size)} recycled`,
+            detail: `+${xpGain} XP · ${formatBytes(file.size)} cleared`,
           },
           4200,
         )
@@ -425,7 +565,7 @@ export default function App() {
         showToast(
           {
             tone: 'success',
-            title: 'Sent to Recycle Bin',
+            title: actionLabel,
             detail: `+${xpGain} XP · ${formatBytes(file.size)}`,
           },
           2100,
@@ -434,7 +574,7 @@ export default function App() {
 
       return { ok: true }
     },
-    [showToast],
+    [scanMeta?.destination, settings.destination, showToast],
   )
 
   const handleReveal = useCallback(
@@ -446,7 +586,7 @@ export default function App() {
         showToast({
           tone: 'error',
           title: 'Could not open Explorer',
-          detail: 'The file may have moved.',
+          detail: 'The item may have moved.',
         })
       }
     },
@@ -473,8 +613,21 @@ export default function App() {
 
   const handleChooseFolders = useCallback(() => {
     playClickSound()
+    setSetupOpen(false)
     setPhase('welcome')
   }, [])
+
+  const openSetup = useCallback(() => {
+    playClickSound()
+    setSetupOpen(true)
+  }, [])
+
+  const scanTargets =
+    settings.scope === 'drive'
+      ? [settings.drive ? settings.drive.replace(/[\\/]+$/, '') : 'Entire drive']
+      : settings.scope === 'device'
+        ? ['Full device']
+        : folders
 
   return (
     <div className={`app phase-${phase}`}>
@@ -485,6 +638,7 @@ export default function App() {
           folders={folders}
           profile={profile}
           phase={phase}
+          destination={scanMeta?.destination ?? settings.destination}
           onAddFolder={handlePickFolders}
           onRemoveFolder={handleRemoveFolder}
           onToggleSound={handleToggleSound}
@@ -495,13 +649,13 @@ export default function App() {
             <Welcome
               folders={folders}
               onPickFolders={handlePickFolders}
-              onStartScan={() => void startScan(folders)}
+              onStartScan={openSetup}
             />
           )}
 
           {phase === 'scanning' && (
             <Scanning
-              folders={folders}
+              folders={scanTargets}
               progress={scanProgress}
               cancelling={cancelling}
               onCancel={handleCancelScan}
@@ -514,6 +668,7 @@ export default function App() {
               index={index}
               combo={combo}
               session={session}
+              destination={scanMeta?.destination ?? settings.destination}
               blocked={levelUp !== null}
               onDecide={handleDecision}
               onReveal={handleReveal}
@@ -526,13 +681,24 @@ export default function App() {
               session={session}
               profile={profile}
               meta={scanMeta}
-              folders={folders}
-              onSweepAgain={() => void startScan(folders)}
+              folders={scanTargets}
+              archive={archive}
+              onSweepAgain={openSetup}
               onChooseFolders={handleChooseFolders}
             />
           )}
         </main>
       </div>
+
+      <SprintSetup
+        open={setupOpen}
+        folders={folders}
+        drives={drives}
+        initial={settings}
+        onClose={() => setSetupOpen(false)}
+        onPickFolders={handlePickFolders}
+        onStart={(next) => void startScan(next)}
+      />
 
       <Toast toast={toast} />
       <Confetti burst={confettiBurst} />

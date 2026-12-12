@@ -2,11 +2,15 @@ const { contextBridge, ipcRenderer } = require('electron')
 
 contextBridge.exposeInMainWorld('swipeclean', {
   pickFolders: () => ipcRenderer.invoke('folders:pick'),
-  startScan: (folders) => ipcRenderer.invoke('scan:start', folders),
+  startScan: (request) => ipcRenderer.invoke('scan:start', request),
   cancelScan: () => ipcRenderer.invoke('scan:cancel'),
-  trashFile: (filePath) => ipcRenderer.invoke('file:trash', filePath),
+  trashFile: (filePath, kind) => ipcRenderer.invoke('file:trash', filePath, kind),
   getThumbnail: (filePath) => ipcRenderer.invoke('file:thumbnail', filePath),
   revealFile: (filePath) => ipcRenderer.invoke('file:reveal', filePath),
+  recordReview: (entry) => ipcRenderer.invoke('review:record', entry),
+  listDrives: () => ipcRenderer.invoke('drives:list'),
+  pickArchivePath: (defaultName) => ipcRenderer.invoke('archive:pick', defaultName),
+  finishSprint: () => ipcRenderer.invoke('sprint:finish'),
   onScanProgress: (callback) => {
     const listener = (_event, payload) => callback(payload)
     ipcRenderer.on('scan:progress', listener)
