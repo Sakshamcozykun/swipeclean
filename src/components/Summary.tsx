@@ -1,0 +1,162 @@
+import {
+  ArrowRight,
+  CalendarCheck2,
+  Flame,
+  FolderPlus,
+  HardDrive,
+  Recycle,
+  RotateCcw,
+  ShieldCheck,
+  Sparkles,
+  Trophy,
+} from 'lucide-react'
+import type { Profile, ScanMeta, SessionStats } from '../types'
+import { basename, formatBytes, formatNumber, levelInfo } from '../lib/format'
+import { DAILY_GOAL } from '../lib/storage'
+
+interface SummaryProps {
+  session: SessionStats
+  profile: Profile
+  meta: ScanMeta | null
+  folders: string[]
+  onSweepAgain: () => void
+  onChooseFolders: () => void
+}
+
+export function Summary({
+  session,
+  profile,
+  meta,
+  folders,
+  onSweepAgain,
+  onChooseFolders,
+}: SummaryProps) {
+  const empty = session.reviewed === 0 && (meta?.shownCandidates ?? 0) === 0
+  const keptOnly = session.reviewed > 0 && session.trashed === 0
+  const level = levelInfo(profile.xp)
+
+  const headline = empty
+    ? 'Nothing worth flagging.'
+    : keptOnly
+      ? 'A tidy call.'
+      : `${formatBytes(session.bytes)} lighter.`
+
+  const description = empty
+    ? `We scanned ${formatNumber(meta?.scannedFiles ?? 0)} files across ${formatNumber(
+        meta?.foldersScanned ?? folders.length,
+      )} folders and didn't find anything that needed a second look.`
+    : keptOnly
+      ? `You reviewed ${formatNumber(session.reviewed)} files and kept every single one. No space reclaimed — but no regrets either.`
+      : `You sent ${formatNumber(session.trashed)} file${
+          session.trashed === 1 ? '' : 's'
+        } to the Recycle Bin. They're recoverable there if you change your mind.`
+
+  return (
+    <section className="summary">
+      <div className="summary-hero">
+        <div className="summary-badge">
+          {empty ? <Sparkles size={30} /> : keptOnly ? <ShieldCheck size={30} /> : <Trophy size={30} />}
+        </div>
+        <div className="eyebrow accent">
+          <span className="live-dot" />
+          Sweep complete
+        </div>
+        <h1>{headline}</h1>
+        <p>{description}</p>
+      </div>
+
+      {!empty && (
+        <div className="summary-stats">
+          <div className="summary-stat">
+            <span className="summary-stat-icon trash">
+              <Recycle size={18} />
+            </span>
+            <strong>{formatNumber(session.trashed)}</strong>
+            <span>files recycled</span>
+          </div>
+
+          <div className="summary-stat">
+            <span className="summary-stat-icon space">
+              <HardDrive size={18} />
+            </span>
+            <strong>{formatBytes(session.bytes)}</strong>
+            <span>space reclaimed</span>
+          </div>
+
+          <div className="summary-stat">
+            <span className="summary-stat-icon combo">
+              <Flame size={18} />
+            </span>
+            <strong>{session.bestCombo}×</strong>
+            <span>best combo</span>
+          </div>
+
+          <div className="summary-stat">
+            <span className="summary-stat-icon xp">
+              <Sparkles size={18} />
+            </span>
+            <strong>+{formatNumber(session.xp)}</strong>
+            <span>XP earned</span>
+          </div>
+        </div>
+      )}
+
+      <div className="summary-notes">
+        <div className="summary-note">
+          <CalendarCheck2 size={16} />
+          <span>
+            Daily quest <strong>{Math.min(profile.todayTrashed, DAILY_GOAL)}/{DAILY_GOAL}</strong>
+            {profile.todayTrashed >= DAILY_GOAL ? ' · complete' : ' · keep going'}
+          </span>
+        </div>
+        <div className="summary-note">
+          <Flame size={16} />
+          <span>
+            <strong>{profile.dayStreak}</strong> day streak · Level {level.level}
+          </span>
+        </div>
+        {meta && (
+          <div className="summary-note">
+            <Sparkles size={16} />
+            <span>
+              Reviewed top {formatNumber(meta.shownCandidates)} of{' '}
+              {formatNumber(meta.candidateCount)} picks from{' '}
+              {formatNumber(meta.scannedFiles)} files
+            </span>
+          </div>
+        )}
+      </div>
+
+      {meta && meta.truncated && (
+        <p className="summary-truncated">
+          There were more files than one deck can hold. Run another sweep to surface a
+          fresh batch.
+        </p>
+      )}
+
+      <div className="summary-actions">
+        <button type="button" className="button button-primary" onClick={onSweepAgain}>
+          <RotateCcw size={17} />
+          Sweep again
+          <ArrowRight size={17} className="button-arrow" />
+        </button>
+        <button type="button" className="button button-ghost" onClick={onChooseFolders}>
+          <FolderPlus size={17} />
+          Change folders
+        </button>
+      </div>
+
+      <div className="summary-folders">
+        {folders.slice(0, 4).map((folder) => (
+          <span key={folder}>{basename(folder)}</span>
+        ))}
+        {folders.length > 4 && <span>+{folders.length - 4}</span>}
+      </div>
+
+      <p className="summary-safety">
+        <ShieldCheck size={14} />
+        Restore anything from the Windows Recycle Bin.
+      </p>
+    </section>
+  )
+}

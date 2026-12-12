@@ -1,0 +1,300 @@
+const { app, BrowserWindow, ipcMain, session } = require('electron')
+const path = require('node:path')
+const fs = require('node:fs')
+
+const scene = process.env.CAPTURE_SCENE || 'welcome'
+const output = process.env.CAPTURE_OUT || path.join(__dirname, '..', 'captures', `${scene}.png`)
+
+const now = Date.now()
+const roots = ['C:\\Users\\HP\\Downloads']
+
+const files = [
+  {
+    id: 'C:\\Users\\HP\\Downloads\\Screenshots\\Screenshot 2024-11-03 at 21.14.png',
+    path: 'C:\\Users\\HP\\Downloads\\Screenshots\\Screenshot 2024-11-03 at 21.14.png',
+    name: 'Screenshot 2024-11-03 at 21.14.png',
+    extension: 'png',
+    category: 'image',
+    size: 12_483_216,
+    modifiedAt: now - 452 * 86_400_000,
+    ageDays: 452,
+    duplicateCount: 2,
+    score: 96,
+    reasons: ['Possible duplicate ×2', 'In Downloads', 'Untouched 1+ yr'],
+    folderName: 'Screenshots',
+    relativePath: 'Screenshots\\Screenshot 2024-11-03 at 21.14.png',
+    rootName: 'Downloads',
+  },
+  {
+    id: 'C:\\Users\\HP\\Downloads\\nodejs-installer-v20.11.0.msi',
+    path: 'C:\\Users\\HP\\Downloads\\nodejs-installer-v20.11.0.msi',
+    name: 'nodejs-installer-v20.11.0.msi',
+    extension: 'msi',
+    category: 'installer',
+    size: 38_794_240,
+    modifiedAt: now - 280 * 86_400_000,
+    ageDays: 280,
+    duplicateCount: 1,
+    score: 88,
+    reasons: ['Installer', 'In Downloads'],
+    folderName: 'Downloads',
+    relativePath: 'nodejs-installer-v20.11.0.msi',
+    rootName: 'Downloads',
+  },
+  {
+    id: 'C:\\Users\\HP\\Downloads\\old-render-take-4.mp4',
+    path: 'C:\\Users\\HP\\Downloads\\old-render-take-4.mp4',
+    name: 'old-render-take-4.mp4',
+    extension: 'mp4',
+    category: 'video',
+    size: 482_344_960,
+    modifiedAt: now - 610 * 86_400_000,
+    ageDays: 610,
+    duplicateCount: 1,
+    score: 82,
+    reasons: ['Large file', 'Untouched 1+ yr'],
+    folderName: 'Downloads',
+    relativePath: 'old-render-take-4.mp4',
+    rootName: 'Downloads',
+  },
+  {
+    id: 'C:\\Users\\HP\\Downloads\\archive\\project-backup-2023.zip',
+    path: 'C:\\Users\\HP\\Downloads\\archive\\project-backup-2023.zip',
+    name: 'project-backup-2023.zip',
+    extension: 'zip',
+    category: 'archive',
+    size: 724_865_024,
+    modifiedAt: now - 810 * 86_400_000,
+    ageDays: 810,
+    duplicateCount: 1,
+    score: 72,
+    reasons: ['1 GB-ish archive', 'Untouched 2+ yrs'],
+    folderName: 'archive',
+    relativePath: 'archive\\project-backup-2023.zip',
+    rootName: 'Downloads',
+  },
+  {
+    id: 'C:\\Users\\HP\\Downloads\\meeting-notes-final-FINAL.docx',
+    path: 'C:\\Users\\HP\\Downloads\\meeting-notes-final-FINAL.docx',
+    name: 'meeting-notes-final-FINAL.docx',
+    extension: 'docx',
+    category: 'document',
+    size: 1_842_176,
+    modifiedAt: now - 390 * 86_400_000,
+    ageDays: 390,
+    duplicateCount: 3,
+    score: 58,
+    reasons: ['Possible duplicate ×3', 'Untouched 1+ yr'],
+    folderName: 'Downloads',
+    relativePath: 'meeting-notes-final-FINAL.docx',
+    rootName: 'Downloads',
+  },
+  {
+    id: 'C:\\Users\\HP\\Downloads\\wallpaper-4k.jpg',
+    path: 'C:\\Users\\HP\\Downloads\\wallpaper-4k.jpg',
+    name: 'wallpaper-4k.jpg',
+    extension: 'jpg',
+    category: 'image',
+    size: 8_493_056,
+    modifiedAt: now - 176 * 86_400_000,
+    ageDays: 176,
+    duplicateCount: 1,
+    score: 44,
+    reasons: ['In Downloads', 'Large file'],
+    folderName: 'Downloads',
+    relativePath: 'wallpaper-4k.jpg',
+    rootName: 'Downloads',
+  },
+  {
+    id: 'C:\\Users\\HP\\Downloads\\voice-memo.m4a',
+    path: 'C:\\Users\\HP\\Downloads\\voice-memo.m4a',
+    name: 'voice-memo.m4a',
+    extension: 'm4a',
+    category: 'audio',
+    size: 4_404_224,
+    modifiedAt: now - 230 * 86_400_000,
+    ageDays: 230,
+    duplicateCount: 1,
+    score: 32,
+    reasons: ['In Downloads'],
+    folderName: 'Downloads',
+    relativePath: 'voice-memo.m4a',
+    rootName: 'Downloads',
+  },
+  {
+    id: 'C:\\Users\\HP\\Downloads\\extract-me.7z',
+    path: 'C:\\Users\\HP\\Downloads\\extract-me.7z',
+    name: 'extract-me.7z',
+    extension: '7z',
+    category: 'archive',
+    size: 84_934_656,
+    modifiedAt: now - 140 * 86_400_000,
+    ageDays: 140,
+    duplicateCount: 1,
+    score: 30,
+    reasons: ['Archive', 'In Downloads'],
+    folderName: 'Downloads',
+    relativePath: 'extract-me.7z',
+    rootName: 'Downloads',
+  },
+]
+
+const summaryFiles = files.slice(0, 3)
+
+const meta = {
+  scannedFiles: 1284,
+  candidateCount: 38,
+  shownCandidates: files.length,
+  foldersScanned: 64,
+  skipped: 12,
+  potentialBytes: files.reduce((total, file) => total + file.size, 0),
+  roots,
+  truncated: false,
+  elapsedMs: 2320,
+  createdAt: new Date().toISOString(),
+  dailyGoal: 10,
+}
+
+function svgThumb(label, first, second) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="760" height="560" viewBox="0 0 760 560">
+    <defs>
+      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="${first}"/>
+        <stop offset="1" stop-color="${second}"/>
+      </linearGradient>
+    </defs>
+    <rect width="760" height="560" fill="url(#sky)"/>
+    <circle cx="550" cy="140" r="56" fill="#ffe9a6" opacity=".95"/>
+    <path d="M0 560 L170 280 L330 560Z" fill="#1d3433" opacity=".88"/>
+    <path d="M220 560 L470 210 L760 560Z" fill="#2f4d47" opacity=".85"/>
+    <path d="M0 560 L260 390 L520 560Z" fill="#172624" opacity=".72"/>
+    <text x="28" y="526" fill="rgba(255,255,255,.66)" font-family="monospace" font-size="17" letter-spacing="4">${label}</text>
+  </svg>`
+  return `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`
+}
+
+ipcMain.handle('folders:pick', async () => ({ paths: roots, rejected: [] }))
+
+ipcMain.handle('scan:start', async () => {
+  await new Promise((resolve) => setTimeout(resolve, scene === 'scanning' ? 12000 : 450))
+  const selected = scene === 'summary' ? summaryFiles : files
+  return {
+    ok: true,
+    files: selected,
+    rejected: [],
+    meta: { ...meta, shownCandidates: selected.length },
+  }
+})
+
+ipcMain.handle('scan:cancel', async () => true)
+ipcMain.handle('file:trash', async () => ({ ok: true }))
+ipcMain.handle('file:reveal', async () => ({ ok: true }))
+ipcMain.handle('file:thumbnail', async (_event, filePath) => {
+  if (filePath.includes('Screenshot')) {
+    return svgThumb('Screenshot 2024-11-03 at 21.14', '#658b83', '#c78660')
+  }
+  if (filePath.includes('wallpaper')) {
+    return svgThumb('wallpaper-4k', '#5b6f9f', '#c7a16e')
+  }
+  return null
+})
+
+async function wait(ms) {
+  await new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+async function click(selector) {
+  await win.webContents.executeJavaScript(
+    `document.querySelector(${JSON.stringify(selector)})?.click()`,
+  )
+}
+
+let win
+
+app.disableHardwareAcceleration()
+
+app.whenReady().then(async () => {
+  win = new BrowserWindow({
+    width: 1240,
+    height: 840,
+    show: true,
+    backgroundColor: '#0b0c10',
+    titleBarStyle: 'hidden',
+    titleBarOverlay: {
+      color: '#0b0c10',
+      symbolColor: '#f4f1e8',
+      height: 44,
+    },
+    webPreferences: {
+      preload: path.join(__dirname, '..', 'electron', 'preload.cjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  })
+
+  await session.defaultSession.clearStorageData({ storages: ['localstorage'] })
+  await win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'))
+  await wait(1200)
+
+  if (scene !== 'welcome' && scene !== 'scanning') {
+    await click('.button-primary')
+    await wait(300)
+    await click('.button-primary')
+    await wait(1200)
+  }
+
+  if (scene === 'scanning') {
+    await click('.button-primary')
+    await wait(300)
+    await click('.button-primary')
+    await wait(2600)
+  }
+
+  if (scene === 'deck') {
+    await click('.trash-control')
+    await wait(900)
+    await click('.trash-control')
+    await wait(850)
+  }
+
+  if (scene === 'summary') {
+    for (let index = 0; index < 3; index += 1) {
+      await click('.trash-control')
+      await wait(850)
+    }
+    await wait(900)
+  }
+
+  win.show()
+  win.focus()
+  win.webContents.invalidate()
+  await wait(700)
+  const debug = await win.webContents.executeJavaScript(`(() => {
+    const app = document.querySelector('.app')
+    const workspace = document.querySelector('.workspace')
+    const runView = document.querySelector('.run-view')
+    const stage = document.querySelector('.deck-stage')
+    const rect = runView ? runView.getBoundingClientRect() : null
+    return {
+      phase: app ? app.className : null,
+      runView: Boolean(runView),
+      cards: document.querySelectorAll('.swipe-card').length,
+      summary: Boolean(document.querySelector('.summary')),
+      welcome: Boolean(document.querySelector('.welcome')),
+      workspaceText: workspace ? workspace.innerText.slice(0, 300) : null,
+      workspaceScrollTop: workspace ? workspace.scrollTop : null,
+      workspaceScrollHeight: workspace ? workspace.scrollHeight : null,
+      workspaceClientHeight: workspace ? workspace.clientHeight : null,
+      runRect: rect ? { x: rect.x, y: rect.y, width: rect.width, height: rect.height } : null,
+      stageRect: stage ? stage.getBoundingClientRect().toJSON() : null,
+    }
+  })()`)
+  console.log(JSON.stringify(debug, null, 2))
+
+  const image = await win.webContents.capturePage()
+  fs.mkdirSync(path.dirname(output), { recursive: true })
+  fs.writeFileSync(output, image.toPNG())
+  console.log(`Captured ${scene} at ${output}`)
+  app.quit()
+})

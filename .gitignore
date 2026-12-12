@@ -1,0 +1,11 @@
+node_modules/
+dist/
+release/
+captures/
+.test-scan/
+.test-profile/
+.test-profile-prod/
+.prod-scan/
+.flow-scan/
+*.log
+.DS_Store
