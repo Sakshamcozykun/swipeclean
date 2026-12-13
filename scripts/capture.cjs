@@ -202,7 +202,6 @@ ipcMain.handle('folders:pick', async () => ({ paths: roots, rejected: [] }))
 ipcMain.handle('drives:list', async () => [])
 ipcMain.handle('review:record', async () => true)
 ipcMain.handle('archive:pick', async () => null)
-ipcMain.handle('sprint:finish', async () => ({ ok: true, archivePath: null, archived: 0 }))
 
 ipcMain.handle('scan:start', async () => {
   await new Promise((resolve) => setTimeout(resolve, scene === 'scanning' ? 12000 : 450))
@@ -226,14 +225,149 @@ ipcMain.handle('cleanup:scan', async () => {
     truncated: false,
     targets: 14,
     groups: [
-      { id: 'browser', label: 'Browser cache', files: 1480, bytes: 1_342_177_280 },
-      { id: 'temp', label: 'Temp files', files: 1120, bytes: 872_415_232 },
-      { id: 'app', label: 'App & shader cache', files: 412, bytes: 402_653_184 },
-      { id: 'reports', label: 'Crash & error reports', files: 96, bytes: 48_234_496 },
-      { id: 'internet', label: 'Windows internet cache', files: 56, bytes: 18_874_368 },
+      {
+        id: 'browser',
+        label: 'Browser cache',
+        files: 1480,
+        bytes: 1_342_177_280,
+        targets: ['C:\\Users\\HP\\AppData\\Local\\Google\\Chrome\\User Data\\Default\\Cache'],
+        samples: [
+          {
+            path: 'C:\\Users\\HP\\AppData\\Local\\Google\\Chrome\\User Data\\Default\\Cache\\Cache_Data\\f_0004a1',
+            size: 4_804_608,
+          },
+          {
+            path: 'C:\\Users\\HP\\AppData\\Local\\Google\\Chrome\\User Data\\Default\\Cache\\Cache_Data\\f_000512',
+            size: 1_248_576,
+          },
+        ],
+      },
+      {
+        id: 'temp',
+        label: 'Temp files',
+        files: 1120,
+        bytes: 872_415_232,
+        targets: ['C:\\Users\\HP\\AppData\\Local\\Temp'],
+        samples: [
+          {
+            path: 'C:\\Users\\HP\\AppData\\Local\\Temp\\chrome_installer.log',
+            size: 512_000,
+          },
+          {
+            path: 'C:\\Users\\HP\\AppData\\Local\\Temp\\is-9ABC3.tmp',
+            size: 24_576_000,
+          },
+        ],
+      },
+      {
+        id: 'app',
+        label: 'App & shader cache',
+        files: 412,
+        bytes: 402_653_184,
+        targets: [
+          'C:\\Users\\HP\\AppData\\Local\\NVIDIA\\DXCache',
+          'C:\\Users\\HP\\AppData\\Local\\D3DSCache',
+        ],
+        samples: [
+          {
+            path: 'C:\\Users\\HP\\AppData\\Local\\NVIDIA\\DXCache\\1b3f5a7c.nvph',
+            size: 12_582_912,
+          },
+          {
+            path: 'C:\\Users\\HP\\AppData\\Local\\D3DSCache\\8ac21f0d.tmp',
+            size: 2_097_152,
+          },
+        ],
+      },
+      {
+        id: 'reports',
+        label: 'Crash & error reports',
+        files: 96,
+        bytes: 48_234_496,
+        targets: ['C:\\Users\\HP\\AppData\\Local\\CrashDumps'],
+        samples: [
+          {
+            path: 'C:\\Users\\HP\\AppData\\Local\\CrashDumps\\SwipeClean.exe.4412.dmp',
+            size: 48_234_496,
+          },
+        ],
+      },
+      {
+        id: 'internet',
+        label: 'Windows internet cache',
+        files: 56,
+        bytes: 18_874_368,
+        targets: ['C:\\Users\\HP\\AppData\\Local\\Microsoft\\Windows\\INetCache'],
+        samples: [
+          {
+            path: 'C:\\Users\\HP\\AppData\\Local\\Microsoft\\Windows\\INetCache\\IE\\ABC12345.log',
+            size: 18_874_368,
+          },
+        ],
+      },
     ],
   }
 })
+
+ipcMain.handle('cleanup:reveal', async () => ({ ok: true }))
+
+const resumeSession = {
+  version: 1,
+  queue: files.slice(0, 6),
+  index: 3,
+  decisions: ['trash', 'keep', 'trash'],
+  meta: {
+    roots,
+    filesScanned: 1820,
+    foldersScanned: 214,
+    candidates: 74,
+    potentialBytes: 2_340_000_000,
+    truncated: false,
+    durationMs: 4860,
+    createdAt: new Date().toISOString(),
+    destination: 'recycle',
+    archivePath: null,
+    skippedReviewed: 0,
+  },
+  settings: {
+    scope: 'folders',
+    drive: null,
+    categories: [],
+    minBytes: 0,
+    olderThanDays: 0,
+    destination: 'recycle',
+    archivePath: null,
+    sortBy: 'score',
+  },
+  startedAt: now - 24 * 60_000,
+  savedAt: now - 3 * 60_000,
+}
+
+ipcMain.handle('session:load', async () => {
+  if (scene === 'resume') return { exists: true, session: resumeSession }
+  return { exists: false }
+})
+ipcMain.handle('session:save', async () => true)
+ipcMain.handle('session:clear', async () => true)
+ipcMain.handle('session:commit', async () => ({
+  ok: true,
+  results: [
+    {
+      path: files[0].path,
+      name: files[0].name,
+      ok: true,
+    },
+    {
+      path: files[2].path,
+      name: files[2].name,
+      ok: true,
+    },
+  ],
+  deleted: 2,
+  failed: 0,
+  bytes: files[0].size + files[2].size,
+  archive: null,
+}))
 
 ipcMain.handle('cleanup:run', async () => ({
   ok: true,
@@ -241,7 +375,6 @@ ipcMain.handle('cleanup:run', async () => ({
   bytes: 2_654_208_000,
   skipped: 24,
 }))
-ipcMain.handle('file:trash', async () => ({ ok: true }))
 ipcMain.handle('file:reveal', async () => ({ ok: true }))
 ipcMain.handle('file:thumbnail', async (_event, filePath) => {
   if (filePath.includes('Screenshot')) {
@@ -294,6 +427,10 @@ app.whenReady().then(async () => {
   if (scene === 'autoclean') {
     await click('.quick-clean-button')
     await wait(1400)
+    await click('.auto-group .auto-group-inspect')
+    await wait(500)
+  } else if (scene === 'resume') {
+    await wait(600)
   } else if (scene === 'setup') {
     await click('.button-ghost')
     await wait(500)
@@ -315,12 +452,24 @@ app.whenReady().then(async () => {
     await wait(850)
   }
 
+  if (scene === 'review' || scene === 'summary') {
+    await click('.trash-control')
+    await wait(850)
+    await click('.keep-control')
+    await wait(850)
+    await click('.trash-control')
+    await wait(850)
+    await click('.keep-control')
+    await wait(850)
+    await click('.end-run')
+    await wait(800)
+  }
+
   if (scene === 'summary') {
-    for (let index = 0; index < 3; index += 1) {
-      await click('.trash-control')
-      await wait(850)
-    }
-    await wait(900)
+    await click('.review-foot-main .button')
+    await wait(400)
+    await click('.review-foot-main .button')
+    await wait(1200)
   }
 
   win.show()
@@ -338,6 +487,9 @@ app.whenReady().then(async () => {
       runView: Boolean(runView),
       cards: document.querySelectorAll('.swipe-card').length,
       summary: Boolean(document.querySelector('.summary')),
+      review: Boolean(document.querySelector('.review')),
+      resume: Boolean(document.querySelector('.resume-card')),
+      autoGroups: document.querySelectorAll('.auto-group').length,
       setup: Boolean(document.querySelector('.setup-card')),
       welcome: Boolean(document.querySelector('.welcome')),
       workspaceText: workspace ? workspace.innerText.slice(0, 300) : null,

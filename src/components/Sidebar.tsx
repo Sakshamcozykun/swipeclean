@@ -16,7 +16,7 @@ import type { DiscardDestination, Profile } from '../types'
 import { basename, formatNumber, levelInfo, shortPath } from '../lib/format'
 import { DAILY_GOAL } from '../lib/storage'
 
-type AppPhase = 'welcome' | 'scanning' | 'deck' | 'summary'
+type AppPhase = 'welcome' | 'scanning' | 'deck' | 'review' | 'summary'
 
 interface SidebarProps {
   folders: string[]
@@ -41,7 +41,7 @@ export function Sidebar({
   const questProgress = Math.min(1, profile.todayTrashed / DAILY_GOAL)
   const questComplete = profile.todayTrashed >= DAILY_GOAL
   const remaining = Math.max(0, DAILY_GOAL - profile.todayTrashed)
-  const locked = phase === 'scanning' || phase === 'deck'
+  const locked = phase === 'scanning' || phase === 'deck' || phase === 'review'
   const canAdd = folders.length < 12
 
   return (
@@ -169,8 +169,8 @@ export function Sidebar({
         <p className="safety-line">
           {destination === 'zip' ? <Archive size={14} /> : <ShieldCheck size={14} />}
           {destination === 'zip'
-            ? 'Left swipes are packed into this sprint’s ZIP.'
-            : 'Left swipes go to the Recycle Bin.'}
+            ? 'Left swipes are staged for this sprint’s ZIP. Nothing leaves until you confirm.'
+            : 'Left swipes are only marked. Nothing is deleted until you confirm.'}
         </p>
         <button
           type="button"

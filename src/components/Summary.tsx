@@ -1,4 +1,5 @@
 import {
+  AlertTriangle,
   Archive,
   ArrowRight,
   CalendarCheck2,
@@ -12,7 +13,13 @@ import {
   Sparkles,
   Trophy,
 } from 'lucide-react'
-import type { Profile, ScanMeta, SessionStats, SprintFinishResult } from '../types'
+import type {
+  Profile,
+  ScanMeta,
+  SessionCommitResult,
+  SessionStats,
+  SprintFinishResult,
+} from '../types'
 import { basename, formatBytes, formatNumber, levelInfo } from '../lib/format'
 import { DAILY_GOAL } from '../lib/storage'
 
@@ -22,6 +29,7 @@ interface SummaryProps {
   meta: ScanMeta | null
   folders: string[]
   archive: SprintFinishResult | null
+  commit: SessionCommitResult | null
   onSweepAgain: () => void
   onChooseFolders: () => void
   onAutoClean: () => void
@@ -33,6 +41,7 @@ export function Summary({
   meta,
   folders,
   archive,
+  commit,
   onSweepAgain,
   onChooseFolders,
   onAutoClean,
@@ -44,6 +53,7 @@ export function Summary({
   const archivePath =
     archive?.archivePath ?? (session.trashed > 0 ? (meta?.archivePath ?? null) : null)
   const archiveFailed = zipMode && archive !== null && !archive.ok
+  const failedItems = (commit?.results ?? []).filter((entry) => !entry.ok)
 
   const headline = empty
     ? 'Nothing worth flagging.'
@@ -170,6 +180,27 @@ export function Summary({
             <strong>{basename(archivePath)}</strong>
           </span>
         </p>
+      )}
+
+      {failedItems.length > 0 && (
+        <div className="summary-failed">
+          <p>
+            <AlertTriangle size={15} />
+            <strong>
+              {formatNumber(failedItems.length)} item
+              {failedItems.length === 1 ? '' : 's'} could not be removed
+            </strong>
+            <span> They are still in place:</span>
+          </p>
+          <ul>
+            {failedItems.slice(0, 4).map((entry) => (
+              <li key={entry.path} title={entry.error || entry.path}>
+                {entry.name}
+              </li>
+            ))}
+            {failedItems.length > 4 && <li>+{failedItems.length - 4} more</li>}
+          </ul>
+        </div>
       )}
 
       {meta && meta.truncated && (

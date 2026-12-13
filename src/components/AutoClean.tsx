@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
+  Archive,
   Check,
+  ChevronDown,
+  ChevronRight,
   Eraser,
+  FolderOpen,
   HardDrive,
   Loader2,
   RotateCcw,
@@ -9,7 +13,12 @@ import {
   Sparkles,
   X,
 } from 'lucide-react'
-import type { CleanupRunResult, CleanupScanResult } from '../types'
+import type {
+  CleanupGroup,
+  CleanupGroupId,
+  CleanupRunResult,
+  CleanupScanResult,
+} from '../types'
 import { formatBytes, formatNumber } from '../lib/format'
 
 type Stage = 'scanning' | 'ready' | 'cleaning' | 'done' | 'error'
@@ -20,11 +29,19 @@ interface AutoCleanProps {
   onCleaned: (result: CleanupRunResult) => void
 }
 
+function shortPath(targetPath: string, max = 58): string {
+  if (targetPath.length <= max) return targetPath
+  return `…${targetPath.slice(-(max - 1))}`
+}
+
 export function AutoClean({ open, onClose, onCleaned }: AutoCleanProps) {
   const [stage, setStage] = useState<Stage>('scanning')
   const [scan, setScan] = useState<CleanupScanResult | null>(null)
   const [run, setRun] = useState<CleanupRunResult | null>(null)
+  const [selected, setSelected] = useState<CleanupGroupId[]>([])
+  const [expanded, setExpanded] = useState<CleanupGroupId[]>([])
   const [error, setError] = useState<string | null>(null)
+  const [inspectError, setInspectError] = useState<string | null>(null)
   const tokenRef = useRef(0)
   const startedRef = useRef(false)
 
@@ -41,6 +58,9 @@ export function AutoClean({ open, onClose, onCleaned }: AutoCleanProps) {
     setScan(null)
     setRun(null)
     setError(null)
+    setInspectError(null)
+    setExpanded([])
+    setSelected([])
 
     try {
       const result = await window.swipeclean.scanCleanup()
@@ -51,6 +71,7 @@ export function AutoClean({ open, onClose, onCleaned }: AutoCleanProps) {
         return
       }
       setScan(result)
+      setSelected((result.groups ?? []).filter((group) => group.files > 0).map((group) => group.id))
       setStage('ready')
     } catch {
       if (token !== tokenRef.current) return
@@ -81,19 +102,45 @@ export function AutoClean({ open, onClose, onCleaned }: AutoCleanProps) {
 
   if (!open) return null
 
-  const files = scan?.files ?? 0
-  const bytes = scan?.bytes ?? 0
   const groups = scan?.groups ?? []
+  const selectedGroups = groups.filter((group) => selected.includes(group.id))
+  const selectedFiles = selectedGroups.reduce((total, group) => total + group.files, 0)
+  const selectedBytes = selectedGroups.reduce((total, group) => total + group.bytes, 0)
   const busy = stage === 'scanning' || stage === 'cleaning'
 
+  const inspect = async (targetPath: string) => {
+    if (!window.swipeclean) return
+    setInspectError(null)
+    try {
+      const result = await window.swipeclean.revealCleanupPath(targetPath)
+      if (!result.ok) {
+        setInspectError('That cache folder is no longer available.')
+      }
+    } catch {
+      setInspectError('Could not open that folder.')
+    }
+  }
+
+  const toggleGroup = (id: CleanupGroupId) => {
+    setSelected((current) =>
+      current.includes(id) ? current.filter((entry) => entry !== id) : [...current, id],
+    )
+  }
+
+  const toggleExpanded = (id: CleanupGroupId) => {
+    setExpanded((current) =>
+      current.includes(id) ? current.filter((entry) => entry !== id) : [...current, id],
+    )
+  }
+
   const handleClean = async () => {
-    if (busy || !window.swipeclean) return
+    if (busy || !window.swipeclean || selected.length === 0) return
     const token = tokenRef.current
     setStage('cleaning')
     setError(null)
 
     try {
-      const result = await window.swipeclean.runCleanup()
+      const result = await window.swipeclean.runCleanup(selected)
       if (token !== tokenRef.current) return
       if (!result.ok) {
         setError(result.error || 'The clean could not finish.')
@@ -110,12 +157,106 @@ export function AutoClean({ open, onClose, onCleaned }: AutoCleanProps) {
     }
   }
 
+  const renderGroup = (group: CleanupGroup) => {
+    const isOpen = expanded.includes(group.id)
+    const isSelected = selected.includes(group.id)
+    const targets = group.targets ?? []
+    const samples = group.samples ?? []
+
+    return (
+      <div className={`auto-group${isSelected ? ' is-selected' : ''}`} key={group.id}>
+        <div className="auto-group-row">
+          <label className="auto-group-check">
+            <input
+              type="checkbox"
+              checked={isSelected}
+              onChange={() => toggleGroup(group.id)}
+              disabled={busy || group.files === 0}
+              aria-label={`Include ${group.label} in the clean`}
+            />
+            <span>{group.label}</span>
+          </label>
+          <span className="auto-group-meta">
+            {formatNumber(group.files)} files · {formatBytes(group.bytes)}
+          </span>
+          <button
+            type="button"
+            className="auto-group-inspect"
+            onClick={() => toggleExpanded(group.id)}
+            disabled={busy}
+            aria-expanded={isOpen}
+          >
+            {isOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+            Inspect
+          </button>
+          {targets.length > 0 && (
+            <button
+              type="button"
+              className="auto-group-inspect"
+              onClick={() => void inspect(targets[0])}
+              disabled={busy}
+              title="Open this cache folder in Explorer"
+            >
+              <FolderOpen size={13} />
+              Open
+            </button>
+          )}
+        </div>
+
+        {isOpen && (
+          <div className="auto-group-details">
+            {targets.map((target) => (
+              <button
+                type="button"
+                className="auto-path"
+                key={target}
+                title={target}
+                onClick={() => void inspect(target)}
+                disabled={busy}
+              >
+                <FolderOpen size={12} />
+                <span>{shortPath(target)}</span>
+              </button>
+            ))}
+            {samples.length > 0 && (
+              <>
+                <span className="auto-samples-label">Sample files that would go:</span>
+                {samples.map((sample) => (
+                  <button
+                    type="button"
+                    className="auto-path auto-path-file"
+                    key={sample.path}
+                    title={sample.path}
+                    onClick={() => void inspect(sample.path)}
+                    disabled={busy}
+                  >
+                    <Archive size={12} />
+                    <span>{shortPath(sample.path)}</span>
+                    <small>{formatBytes(sample.size)}</small>
+                  </button>
+                ))}
+                {group.files > samples.length && (
+                  <span className="auto-samples-note">
+                    +{formatNumber(group.files - samples.length)} more files inside these folders
+                  </span>
+                )}
+              </>
+            )}
+            {targets.length === 0 && samples.length === 0 && (
+              <span className="auto-samples-note">Nothing left in this cache right now.</span>
+            )}
+          </div>
+        )}
+      </div>
+    )
+  }
+
   return (
     <div
       className="setup-backdrop"
       role="dialog"
       aria-modal="true"
-      aria-label="Auto clean temp files and caches"
+      aria-label="Review and clean temp files and caches"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && stage !== 'cleaning') onClose()
       }}
@@ -127,8 +268,8 @@ export function AutoClean({ open, onClose, onCleaned }: AutoCleanProps) {
           </span>
           <div className="auto-head-copy">
             <div className="eyebrow accent">Quick clean</div>
-            <h2>Clear the junk.</h2>
-            <p>Temp files, browser caches, shader caches, and crash reports — one pass.</p>
+            <h2>Inspect, then clear.</h2>
+            <p>Open any cache folder yourself, uncheck what you want to keep, then clean the rest.</p>
           </div>
           <button
             type="button"
@@ -164,7 +305,7 @@ export function AutoClean({ open, onClose, onCleaned }: AutoCleanProps) {
 
           {stage === 'ready' && scan && (
             <>
-              {files === 0 ? (
+              {scan.files === 0 ? (
                 <div className="auto-empty">
                   <span className="auto-empty-icon">
                     <Check size={24} />
@@ -184,22 +325,16 @@ export function AutoClean({ open, onClose, onCleaned }: AutoCleanProps) {
                       <HardDrive size={20} />
                     </span>
                     <div>
-                      <strong>{formatBytes(bytes)}</strong>
+                      <strong>{formatBytes(selectedBytes)}</strong>
                       <span>
-                        {formatNumber(files)} file{files === 1 ? '' : 's'} ready to remove
+                        {formatNumber(selectedFiles)} file{selectedFiles === 1 ? '' : 's'} selected
+                        · {formatNumber(selected.length)} of {formatNumber(groups.length)} groups
                       </span>
                     </div>
                   </div>
 
                   <div className="auto-groups">
-                    {groups.map((group) => (
-                      <div className="auto-group" key={group.id}>
-                        <span>{group.label}</span>
-                        <span>
-                          {formatNumber(group.files)} files · {formatBytes(group.bytes)}
-                        </span>
-                      </div>
-                    ))}
+                    {groups.map((group) => renderGroup(group))}
                   </div>
 
                   {scan.truncated && (
@@ -207,6 +342,8 @@ export function AutoClean({ open, onClose, onCleaned }: AutoCleanProps) {
                       There was more junk than one pass handles. Clean this batch, then check again.
                     </p>
                   )}
+
+                  {inspectError && <p className="auto-note auto-note-error">{inspectError}</p>}
                 </>
               )}
 
@@ -215,7 +352,8 @@ export function AutoClean({ open, onClose, onCleaned }: AutoCleanProps) {
                 <span>
                   Only temp folders and known cache locations are touched. Documents, Downloads,
                   pictures, app data, passwords, cookies, and system files are never included.
-                  Deletion is permanent and does not use the Recycle Bin.
+                  Unchecked groups are left alone. Deletion is permanent and does not use the
+                  Recycle Bin.
                 </span>
               </p>
             </>
@@ -263,10 +401,15 @@ export function AutoClean({ open, onClose, onCleaned }: AutoCleanProps) {
               <button type="button" className="button button-quiet" onClick={onClose}>
                 Not now
               </button>
-              {files > 0 && (
-                <button type="button" className="button button-primary" onClick={() => void handleClean()}>
+              {(scan?.files ?? 0) > 0 && (
+                <button
+                  type="button"
+                  className="button button-primary"
+                  onClick={() => void handleClean()}
+                  disabled={selected.length === 0}
+                >
                   <Eraser size={17} />
-                  Clean {formatBytes(bytes)}
+                  Clean {formatNumber(selectedFiles)} selected · {formatBytes(selectedBytes)}
                 </button>
               )}
             </>

@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { TitleBar } from './components/TitleBar'
 import { Sidebar } from './components/Sidebar'
 import { Welcome } from './components/Welcome'
 import { Scanning } from './components/Scanning'
 import { Deck } from './components/Deck'
+import { Review } from './components/Review'
+import { ResumePrompt } from './components/ResumePrompt'
 import { Summary } from './components/Summary'
 import { LevelUp } from './components/LevelUp'
 import { Confetti } from './components/Confetti'
@@ -21,11 +23,13 @@ import type {
   ScanRequest,
   ScanSettings,
   ScannedFile,
+  SessionCommitResult,
   SessionStats,
   SprintFinishResult,
+  SprintSession,
   ToastMessage,
 } from './types'
-import { basename, formatBytes, levelInfo, xpForTrash } from './lib/format'
+import { formatBytes, levelInfo, xpForTrash } from './lib/format'
 import {
   DAILY_GOAL,
   applyTrashToProfile,
@@ -48,9 +52,9 @@ import {
   setSoundEnabled,
 } from './lib/sound'
 
-type AppPhase = 'welcome' | 'scanning' | 'deck' | 'summary'
+type AppPhase = 'welcome' | 'scanning' | 'deck' | 'review' | 'summary'
 
-function createSession(): SessionStats {
+function emptySession(startedAt = Date.now()): SessionStats {
   return {
     trashed: 0,
     kept: 0,
@@ -58,7 +62,54 @@ function createSession(): SessionStats {
     xp: 0,
     reviewed: 0,
     bestCombo: 0,
-    startedAt: Date.now(),
+    startedAt,
+  }
+}
+
+/** Replay staged decisions to keep stats, combo, and pending XP consistent. */
+function deriveSession(
+  queue: ScannedFile[],
+  decisions: DecisionAction[],
+  startedAt: number,
+): { session: SessionStats; combo: number } {
+  let combo = 0
+  let bestCombo = 0
+  let trashed = 0
+  let kept = 0
+  let bytes = 0
+  let xp = 0
+  let reviewed = 0
+
+  for (let position = 0; position < decisions.length; position += 1) {
+    const decision = decisions[position]
+    const file = queue[position]
+    if (!decision || !file) continue
+    reviewed += 1
+
+    if (decision === 'keep') {
+      kept += 1
+      combo = 0
+      continue
+    }
+
+    trashed += 1
+    bytes += file.size
+    combo += 1
+    bestCombo = Math.max(bestCombo, combo)
+    xp += xpForTrash(file.size, combo)
+  }
+
+  return {
+    session: {
+      trashed,
+      kept,
+      bytes,
+      xp,
+      reviewed,
+      bestCombo,
+      startedAt,
+    },
+    combo,
   }
 }
 
@@ -76,22 +127,36 @@ export default function App() {
   const [phase, setPhase] = useState<AppPhase>('welcome')
   const [queue, setQueue] = useState<ScannedFile[]>([])
   const [index, setIndex] = useState(0)
+  const [decisions, setDecisions] = useState<DecisionAction[]>([])
+  const [sessionStartedAt, setSessionStartedAt] = useState(() => Date.now())
   const [scanMeta, setScanMeta] = useState<ScanMeta | null>(null)
   const [scanProgress, setScanProgress] = useState<ScanProgress | null>(null)
   const [cancelling, setCancelling] = useState(false)
-  const [session, setSession] = useState<SessionStats>(() => createSession())
-  const [combo, setCombo] = useState(0)
   const [toast, setToast] = useState<ToastMessage | null>(null)
   const [levelUp, setLevelUp] = useState<number | null>(null)
   const [confettiBurst, setConfettiBurst] = useState(0)
   const [archive, setArchive] = useState<SprintFinishResult | null>(null)
+  const [commitResult, setCommitResult] = useState<SessionCommitResult | null>(null)
+  const [finalSession, setFinalSession] = useState<SessionStats | null>(null)
+  const [committing, setCommitting] = useState(false)
+  const [commitError, setCommitError] = useState<string | null>(null)
+  const [resumeOffer, setResumeOffer] = useState<SprintSession | null>(null)
+  const [resumeBusy, setResumeBusy] = useState(false)
 
   const profileRef = useRef(profile)
-  const comboRef = useRef(combo)
   const scanningRef = useRef(false)
   const toastTimerRef = useRef<number | null>(null)
-  const summaryCelebratedRef = useRef(false)
-  const archiveFinishedRef = useRef(false)
+  const celebrationRef = useRef(false)
+  const committingRef = useRef(false)
+
+  const { session: pendingSession, combo } = useMemo(
+    () => deriveSession(queue, decisions, sessionStartedAt),
+    [decisions, queue, sessionStartedAt],
+  )
+  const session = finalSession ?? pendingSession
+  const reviewedCount = pendingSession.reviewed
+  const unreviewed = Math.max(0, queue.length - index)
+  const zipMode = (scanMeta?.destination ?? settings.destination) === 'zip'
 
   useEffect(() => {
     saveFolders(folders)
@@ -105,10 +170,6 @@ export default function App() {
   useEffect(() => {
     saveSettings(settings)
   }, [settings])
-
-  useEffect(() => {
-    comboRef.current = combo
-  }, [combo])
 
   useEffect(() => {
     setSoundEnabled(profile.soundOn)
@@ -133,6 +194,20 @@ export default function App() {
   }, [])
 
   useEffect(() => {
+    if (!window.swipeclean) return
+    let cancelled = false
+    void window.swipeclean.loadSession().then((result) => {
+      if (cancelled || scanningRef.current) return
+      if (result.exists && result.session && result.session.queue.length > 0) {
+        setResumeOffer(result.session)
+      }
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  useEffect(() => {
     const timer = window.setInterval(() => {
       setProfile((current) => rollDailyProfile(current))
     }, 60_000)
@@ -147,21 +222,41 @@ export default function App() {
 
   useEffect(() => {
     if (phase !== 'deck' || queue.length === 0 || index < queue.length) return
-    const timer = window.setTimeout(() => setPhase('summary'), 220)
+    const timer = window.setTimeout(() => setPhase('review'), 260)
     return () => window.clearTimeout(timer)
   }, [index, phase, queue.length])
 
   useEffect(() => {
-    if (phase === 'summary' && !summaryCelebratedRef.current) {
-      summaryCelebratedRef.current = true
+    if (phase === 'summary' && !celebrationRef.current) {
+      celebrationRef.current = true
       if (session.trashed > 0) {
         setConfettiBurst((value) => value + 1)
         playCompleteSound()
       }
     } else if (phase !== 'summary') {
-      summaryCelebratedRef.current = false
+      celebrationRef.current = false
     }
   }, [phase, session.trashed])
+
+  // Persist the unfinished sprint after every decision so a relaunch can resume it.
+  useEffect(() => {
+    if (!window.swipeclean || !scanMeta || queue.length === 0) return
+    if (phase !== 'deck' && phase !== 'review') return
+    if (committingRef.current) return
+
+    void window.swipeclean
+      .saveSession({
+        version: 1,
+        queue,
+        index,
+        decisions,
+        meta: scanMeta,
+        settings,
+        startedAt: sessionStartedAt,
+        savedAt: Date.now(),
+      })
+      .catch(() => {})
+  }, [decisions, index, phase, queue, scanMeta, sessionStartedAt, settings])
 
   const showToast = useCallback(
     (
@@ -174,54 +269,6 @@ export default function App() {
     },
     [],
   )
-
-  const finishArchive = useCallback(async () => {
-    if (!window.swipeclean || archiveFinishedRef.current) return
-    archiveFinishedRef.current = true
-
-    try {
-      const result = await window.swipeclean.finishSprint()
-      setArchive(result)
-      if (result.archivePath) {
-        if (result.ok) {
-          showToast(
-            {
-              tone: 'success',
-              title: 'ZIP archive sealed',
-              detail: `${basename(result.archivePath)} · ${result.archived} item${
-                result.archived === 1 ? '' : 's'
-              } packed`,
-            },
-            5200,
-          )
-        } else {
-          showToast(
-            {
-              tone: 'error',
-              title: 'Archive could not be sealed',
-              detail: result.error || 'Your originals were left untouched.',
-            },
-            6200,
-          )
-        }
-      }
-    } catch {
-      showToast(
-        {
-          tone: 'error',
-          title: 'Archive could not be sealed',
-          detail: 'Your originals were left untouched.',
-        },
-        6200,
-      )
-    }
-  }, [showToast])
-
-  useEffect(() => {
-    if (phase === 'summary') {
-      void finishArchive()
-    }
-  }, [phase, finishArchive])
 
   const handlePickFolders = useCallback(async () => {
     if (!window.swipeclean) return
@@ -276,7 +323,7 @@ export default function App() {
 
   const handleRemoveFolder = useCallback(
     (folder: string) => {
-      if (phase === 'scanning' || phase === 'deck') return
+      if (phase === 'scanning' || phase === 'deck' || phase === 'review') return
       setFolders((current) => current.filter((item) => item !== folder))
       playClickSound()
     },
@@ -350,17 +397,21 @@ export default function App() {
       }
 
       scanningRef.current = true
-      summaryCelebratedRef.current = false
-      archiveFinishedRef.current = false
+      celebrationRef.current = false
+      committingRef.current = false
       setArchive(null)
+      setCommitResult(null)
+      setFinalSession(null)
+      setCommitError(null)
+      setCommitting(false)
       setCancelling(false)
       setPhase('scanning')
       setQueue([])
       setIndex(0)
+      setDecisions([])
+      setSessionStartedAt(Date.now())
       setScanMeta(null)
-      setSession(createSession())
-      setCombo(0)
-      comboRef.current = 0
+      setResumeOffer(null)
       setScanProgress({
         phase: 'walking',
         scanned: 0,
@@ -445,140 +496,60 @@ export default function App() {
 
   const handleDecision = useCallback(
     async (action: DecisionAction, file: ScannedFile): Promise<DecisionResult> => {
-      if (!window.swipeclean) {
-        return { ok: false, error: 'Desktop shell unavailable.' }
-      }
+      const position = index
+      if (queue[position]?.id !== file.id) return { ok: false }
 
-      const kind = file.isFolder ? 'folder' : 'file'
-      const remember = (decision: 'keep' | 'trash') => {
-        void window.swipeclean.recordReview({
-          path: file.path,
-          size: file.size,
-          modifiedAt: file.modifiedAt,
-          decision,
-          kind,
-          fileCount: file.fileCount,
-        })
-      }
+      setDecisions((current) => {
+        const next = current.slice()
+        next[position] = action
+        return next
+      })
+      setIndex((current) => current + 1)
 
       if (action === 'keep') {
-        const currentCombo = comboRef.current
-        setCombo(0)
-        comboRef.current = 0
-        setSession((current) => ({
-          ...current,
-          reviewed: current.reviewed + 1,
-          kept: current.kept + 1,
-          bestCombo: Math.max(current.bestCombo, currentCombo),
-        }))
-        setIndex((current) => current + 1)
-        remember('keep')
         playKeepSound()
+        // Keeps are safe to remember right away. Trash marks are only recorded
+        // when the final confirmation actually removes the item.
+        void window.swipeclean
+          ?.recordReview({
+            path: file.path,
+            size: file.size,
+            modifiedAt: file.modifiedAt,
+            decision: 'keep',
+            kind: file.isFolder ? 'folder' : 'file',
+            fileCount: file.fileCount,
+          })
+          .catch(() => {})
         return { ok: true }
       }
 
-      let result
-      try {
-        result = await window.swipeclean.trashFile(file.path, kind)
-      } catch {
-        result = { ok: false, error: 'Windows did not respond.' }
-      }
-
-      if (!result.ok) {
-        playErrorSound()
-        showToast(
-          {
-            tone: 'error',
-            title: file.isFolder ? 'Could not discard that folder pack' : 'Could not recycle that file',
-            detail: result.error || 'It has been left untouched.',
-          },
-          5200,
-        )
-        return { ok: false }
-      }
-
-      const currentProfile = profileRef.current
-      const nextCombo = comboRef.current + 1
-      const xpGain = xpForTrash(file.size, nextCombo)
-      const profileWithTrash = applyTrashToProfile(currentProfile, file.size, xpGain)
-      const nextProfile: Profile = {
-        ...profileWithTrash,
-        bestCombo: Math.max(profileWithTrash.bestCombo, nextCombo),
-      }
-
-      const previousLevel = levelInfo(currentProfile.xp).level
-      const nextLevel = levelInfo(nextProfile.xp).level
-      const questJustCompleted =
-        currentProfile.todayTrashed < DAILY_GOAL &&
-        nextProfile.todayTrashed >= DAILY_GOAL
-
-      profileRef.current = nextProfile
-      setProfile(nextProfile)
-      setCombo(nextCombo)
-      comboRef.current = nextCombo
-      setSession((current) => ({
-        ...current,
-        reviewed: current.reviewed + 1,
-        trashed: current.trashed + 1,
-        bytes: current.bytes + file.size,
-        xp: current.xp + xpGain,
-        bestCombo: Math.max(current.bestCombo, nextCombo),
-      }))
-      setIndex((current) => current + 1)
-      remember('trash')
       playTrashSound()
-
-      const destination = scanMeta?.destination ?? settings.destination
-      const actionLabel = destination === 'zip' ? 'Packed for archive' : 'Sent to Recycle Bin'
-
-      if (nextLevel > previousLevel) {
-        setLevelUp(nextLevel)
-        setConfettiBurst((value) => value + 1)
-        playLevelSound()
-        showToast(
-          {
-            tone: 'success',
-            title: `Level ${nextLevel} unlocked`,
-            detail: `+${xpGain} XP · ${formatBytes(file.size)} cleared`,
-          },
-          4200,
-        )
-      } else if (questJustCompleted) {
-        setConfettiBurst((value) => value + 1)
-        playLevelSound()
-        showToast(
-          {
-            tone: 'combo',
-            title: 'Daily quest complete',
-            detail: `+${xpGain} XP · flame secured for today`,
-          },
-          3800,
-        )
-      } else if (nextCombo % 5 === 0) {
+      const nextCombo = combo + 1
+      if (nextCombo % 5 === 0) {
         setConfettiBurst((value) => value + 1)
         playComboSound()
         showToast(
           {
             tone: 'combo',
             title: `${nextCombo}× combo`,
-            detail: `+${xpGain} XP · keep the streak alive`,
+            detail: 'Marked for delete — nothing removed yet.',
           },
-          3000,
+          2600,
         )
       } else {
         showToast(
           {
-            tone: 'success',
-            title: actionLabel,
-            detail: `+${xpGain} XP · ${formatBytes(file.size)}`,
+            tone: 'info',
+            title: 'Marked for delete',
+            detail: `${formatBytes(file.size)} · nothing is removed until you confirm`,
           },
-          2100,
+          1900,
         )
       }
 
       return { ok: true }
     },
-    [scanMeta?.destination, settings.destination, showToast],
+    [combo, index, queue, showToast],
   )
 
   const handleReveal = useCallback(
@@ -599,12 +570,234 @@ export default function App() {
 
   const handleEndRun = useCallback(() => {
     playClickSound()
-    if (session.reviewed > 0) {
-      setPhase('summary')
+    if (reviewedCount > 0) {
+      setPhase('review')
     } else {
       setPhase('welcome')
     }
-  }, [session.reviewed])
+  }, [reviewedCount])
+
+  const handleToggleDecision = useCallback(
+    (position: number) => {
+      playClickSound()
+      setDecisions((current) => {
+        const next = current.slice()
+        const existing = next[position]
+        next[position] = existing === 'trash' ? 'keep' : 'trash'
+        return next
+      })
+    },
+    [],
+  )
+
+  const handleBackToDeck = useCallback(() => {
+    if (index >= queue.length) return
+    playClickSound()
+    setPhase('deck')
+  }, [index, queue.length])
+
+  const handleAbandon = useCallback(async () => {
+    if (committingRef.current) return
+    playClickSound()
+    try {
+      await window.swipeclean?.clearSession()
+    } catch {
+      // Nothing was staged in the main process.
+    }
+    setDecisions([])
+    setQueue([])
+    setIndex(0)
+    setScanMeta(null)
+    setFinalSession(null)
+    setCommitResult(null)
+    setArchive(null)
+    setPhase('welcome')
+    showToast({
+      tone: 'info',
+      title: 'Sprint closed',
+      detail: 'Nothing was deleted. Your files are exactly where they were.',
+    })
+  }, [showToast])
+
+  const handleConfirmCommit = useCallback(async () => {
+    if (committingRef.current || !window.swipeclean || !scanMeta) return
+    committingRef.current = true
+    setCommitting(true)
+    setCommitError(null)
+    playClickSound()
+
+    try {
+      await window.swipeclean.saveSession({
+        version: 1,
+        queue,
+        index,
+        decisions,
+        meta: scanMeta,
+        settings,
+        startedAt: sessionStartedAt,
+        savedAt: Date.now(),
+      })
+
+      const result = await window.swipeclean.commitSession()
+      if (!result.ok) {
+        committingRef.current = false
+        setCommitting(false)
+        setCommitError(result.error || 'The sprint could not be finished.')
+        playErrorSound()
+        return
+      }
+
+      const succeeded = new Set(
+        (result.results || []).filter((entry) => entry.ok).map((entry) => entry.path),
+      )
+
+      let nextProfile = profileRef.current
+      let comboRun = 0
+      let bestCombo = 0
+      let trashed = 0
+      let kept = 0
+      let bytes = 0
+      let xp = 0
+      let reviewed = 0
+
+      for (let position = 0; position < decisions.length; position += 1) {
+        const decision = decisions[position]
+        const file = queue[position]
+        if (!decision || !file) continue
+        reviewed += 1
+
+        if (decision === 'keep') {
+          kept += 1
+          comboRun = 0
+          continue
+        }
+        if (!succeeded.has(file.path)) continue
+
+        comboRun += 1
+        bestCombo = Math.max(bestCombo, comboRun)
+        const gain = xpForTrash(file.size, comboRun)
+        xp += gain
+        trashed += 1
+        bytes += file.size
+        nextProfile = applyTrashToProfile(nextProfile, file.size, gain)
+      }
+
+      nextProfile = {
+        ...nextProfile,
+        bestCombo: Math.max(nextProfile.bestCombo, bestCombo),
+      }
+
+      const previousLevel = levelInfo(profileRef.current.xp).level
+      const nextLevel = levelInfo(nextProfile.xp).level
+      profileRef.current = nextProfile
+      setProfile(nextProfile)
+
+      setFinalSession({
+        trashed,
+        kept,
+        bytes,
+        xp,
+        reviewed,
+        bestCombo,
+        startedAt: sessionStartedAt,
+      })
+      setCommitResult(result)
+      setArchive(result.archive ?? null)
+      setCommitting(false)
+      setPhase('summary')
+
+      if (nextLevel > previousLevel) {
+        setLevelUp(nextLevel)
+        setConfettiBurst((value) => value + 1)
+        playLevelSound()
+      }
+
+      const failed = result.failed ?? 0
+      if (trashed > 0) {
+        showToast(
+          {
+            tone: 'success',
+            title: zipMode ? 'Sprint archived' : 'Sprint confirmed',
+            detail: `${trashed} item${trashed === 1 ? '' : 's'} ${
+              zipMode ? 'packed and removed' : 'sent to the Recycle Bin'
+            }${failed > 0 ? ` · ${failed} could not be removed` : ''}`,
+          },
+          4800,
+        )
+      } else if (failed > 0) {
+        showToast(
+          {
+            tone: 'error',
+            title: 'Nothing was removed',
+            detail: `${failed} item${failed === 1 ? '' : 's'} could not be deleted. They are still in place.`,
+          },
+          5600,
+        )
+      } else {
+        showToast({
+          tone: 'info',
+          title: 'Sprint finished',
+          detail: 'No items were marked for deletion.',
+        })
+      }
+    } catch {
+      committingRef.current = false
+      setCommitting(false)
+      setCommitError('The sprint could not be finished. Nothing else was removed.')
+      playErrorSound()
+    } finally {
+      committingRef.current = false
+    }
+  }, [decisions, index, queue, scanMeta, sessionStartedAt, settings, showToast, zipMode])
+
+  const handleResume = useCallback(() => {
+    const saved = resumeOffer
+    if (!saved) return
+    playClickSound()
+
+    setSettings(saved.settings)
+    setScanMeta(saved.meta)
+    setQueue(saved.queue)
+    setDecisions(saved.decisions)
+    setIndex(saved.index)
+    setSessionStartedAt(saved.startedAt)
+    setFinalSession(null)
+    setCommitResult(null)
+    setArchive(null)
+    setCommitError(null)
+    celebrationRef.current = false
+    setResumeOffer(null)
+    setPhase(saved.index >= saved.queue.length ? 'review' : 'deck')
+
+    showToast(
+      {
+        tone: 'info',
+        title: 'Sprint resumed',
+        detail: `${saved.decisions.filter(Boolean).length} reviewed · ${
+          saved.queue.length - saved.index
+        } cards left`,
+      },
+      3600,
+    )
+  }, [resumeOffer, showToast])
+
+  const handleDiscardResume = useCallback(async () => {
+    if (!resumeOffer) return
+    setResumeBusy(true)
+    playClickSound()
+    try {
+      await window.swipeclean?.clearSession()
+    } catch {
+      // Nothing to clear.
+    }
+    setResumeOffer(null)
+    setResumeBusy(false)
+    showToast({
+      tone: 'info',
+      title: 'Starting fresh',
+      detail: 'The previous sprint was closed without changing any files.',
+    })
+  }, [resumeOffer, showToast])
 
   const handleToggleSound = useCallback(() => {
     const soundOn = !profileRef.current.soundOn
@@ -707,12 +900,29 @@ export default function App() {
               files={queue}
               index={index}
               combo={combo}
-              session={session}
+              session={pendingSession}
               destination={scanMeta?.destination ?? settings.destination}
               blocked={levelUp !== null}
               onDecide={handleDecision}
               onReveal={handleReveal}
               onEnd={handleEndRun}
+            />
+          )}
+
+          {phase === 'review' && (
+            <Review
+              queue={queue}
+              decisions={decisions}
+              destination={scanMeta?.destination ?? settings.destination}
+              stats={pendingSession}
+              busy={committing}
+              error={commitError}
+              canGoBack={index < queue.length}
+              onToggle={handleToggleDecision}
+              onReveal={handleReveal}
+              onConfirm={() => void handleConfirmCommit()}
+              onBack={handleBackToDeck}
+              onAbandon={() => void handleAbandon()}
             />
           )}
 
@@ -723,6 +933,7 @@ export default function App() {
               meta={scanMeta}
               folders={scanTargets}
               archive={archive}
+              commit={commitResult}
               onSweepAgain={openSetup}
               onChooseFolders={handleChooseFolders}
               onAutoClean={openAutoClean}
@@ -746,6 +957,15 @@ export default function App() {
         onClose={() => setAutoCleanOpen(false)}
         onCleaned={handleAutoCleaned}
       />
+
+      {resumeOffer && (
+        <ResumePrompt
+          session={resumeOffer}
+          busy={resumeBusy}
+          onResume={handleResume}
+          onDiscard={() => void handleDiscardResume()}
+        />
+      )}
 
       <Toast toast={toast} />
       <Confetti burst={confettiBurst} />

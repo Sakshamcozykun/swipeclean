@@ -108,11 +108,6 @@ export interface PickFoldersResult {
   rejected: RejectedFolder[]
 }
 
-export interface TrashResult {
-  ok: boolean
-  error?: string
-}
-
 export interface RevealResult {
   ok: boolean
 }
@@ -137,6 +132,42 @@ export interface SprintFinishResult {
   ok: boolean
   archivePath?: string | null
   archived?: number
+  deleted?: number
+  failed?: number
+  error?: string
+}
+
+/** Serializable state of an unfinished sprint, owned by the main process. */
+export interface SprintSession {
+  version: 1
+  queue: ScannedFile[]
+  index: number
+  decisions: DecisionAction[]
+  meta: ScanMeta
+  settings: ScanSettings
+  startedAt: number
+  savedAt: number
+}
+
+export interface SessionLoadResult {
+  exists: boolean
+  session?: SprintSession
+}
+
+export interface SessionCommitItem {
+  path: string
+  name: string
+  ok: boolean
+  error?: string
+}
+
+export interface SessionCommitResult {
+  ok: boolean
+  results?: SessionCommitItem[]
+  deleted?: number
+  failed?: number
+  bytes?: number
+  archive?: SprintFinishResult | null
   error?: string
 }
 
@@ -147,6 +178,15 @@ export interface CleanupGroup {
   label: string
   files: number
   bytes: number
+  /** Cache folders that belong to this group. */
+  targets: string[]
+  /** A small sample of the files that would be removed. */
+  samples: CleanupSample[]
+}
+
+export interface CleanupSample {
+  path: string
+  size: number
 }
 
 export interface CleanupScanResult {
@@ -219,15 +259,18 @@ export interface SwipeCleanApi {
   pickFolders: () => Promise<PickFoldersResult>
   startScan: (request: ScanRequest) => Promise<ScanResponse>
   cancelScan: () => Promise<boolean>
-  trashFile: (filePath: string, kind: 'file' | 'folder') => Promise<TrashResult>
   getThumbnail: (filePath: string) => Promise<string | null>
   revealFile: (filePath: string) => Promise<RevealResult>
   recordReview: (entry: ReviewEntry) => Promise<boolean>
   listDrives: () => Promise<DriveInfo[]>
   pickArchivePath: (defaultName?: string) => Promise<string | null>
-  finishSprint: () => Promise<SprintFinishResult>
+  saveSession: (session: SprintSession) => Promise<boolean>
+  loadSession: () => Promise<SessionLoadResult>
+  clearSession: () => Promise<boolean>
+  commitSession: () => Promise<SessionCommitResult>
   scanCleanup: () => Promise<CleanupScanResult>
-  runCleanup: () => Promise<CleanupRunResult>
+  runCleanup: (groups?: CleanupGroupId[]) => Promise<CleanupRunResult>
+  revealCleanupPath: (targetPath: string) => Promise<RevealResult>
   onScanProgress: (callback: (progress: ScanProgress) => void) => () => void
 }
 

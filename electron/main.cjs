@@ -43,6 +43,9 @@ let driveCache = { at: 0, drives: [] }
 let cleanupState = null
 let cleanupIsRunning = false
 const CLEANUP_TTL_MS = 10 * 60 * 1000
+let stagedSession = null
+let sessionWriteChain = Promise.resolve()
+let commitIsRunning = false
 const reviewStores = new Map()
 
 /* ------------------------------------------------------------------ */
@@ -814,12 +817,14 @@ async function finishArchive() {
 
   let deleted = 0
   let failed = 0
+  const failedItems = []
   for (const item of pending) {
     try {
       await fsp.rm(item.path, { recursive: item.kind === 'folder', force: true })
       deleted += 1
-    } catch {
+    } catch (error) {
       failed += 1
+      failedItems.push({ path: item.path, error: error?.message || 'Could not be removed.' })
     }
   }
 
@@ -829,6 +834,7 @@ async function finishArchive() {
     archived: pending.length,
     deleted,
     failed,
+    failedItems,
   }
 }
 
@@ -1288,6 +1294,9 @@ ipcMain.handle('scan:start', async (event, request) => {
   if (cleanupIsRunning) {
     return { ok: false, error: 'A junk clean is running. Give it a moment.' }
   }
+  if (commitIsRunning) {
+    return { ok: false, error: 'The sprint is still being finished.' }
+  }
   if (!request || typeof request !== 'object') {
     return { ok: false, error: 'Choose where and what to scan first.' }
   }
@@ -1297,6 +1306,7 @@ ipcMain.handle('scan:start', async (event, request) => {
     if (sprint?.archive) {
       await finishArchive()
     }
+    await clearStoredSession()
     return await scanFolders(event, request)
   } catch (error) {
     console.error('Scan failed:', error)
@@ -1315,12 +1325,7 @@ ipcMain.handle('scan:cancel', async () => {
   return true
 })
 
-ipcMain.handle('file:trash', async (_event, targetPath, kind) => {
-  if (typeof targetPath !== 'string') {
-    return { ok: false, error: 'Invalid item.' }
-  }
-
-  const resolvedKind = kind === 'folder' ? 'folder' : 'file'
+async function validateDiscard(targetPath, resolvedKind) {
   if (!rootForPath(targetPath)) {
     return { ok: false, error: 'This item is not part of the current sweep.' }
   }
@@ -1362,21 +1367,28 @@ ipcMain.handle('file:trash', async (_event, targetPath, kind) => {
     return { ok: false, error: 'That item is no longer available.' }
   }
 
-  try {
-    if (sprint?.destination === 'zip' && sprint.archivePath) {
-      const archiveLower = path.resolve(sprint.archivePath).toLowerCase()
-      const targetLower = path.resolve(targetPath).toLowerCase()
-      const containsArchive =
-        targetLower === archiveLower ||
-        (resolvedKind === 'folder' && isPathInside(targetPath, sprint.archivePath))
-      if (containsArchive) {
-        return {
-          ok: false,
-          error: 'That item contains this sprint’s archive. Pick a different archive location first.',
-        }
+  if (sprint?.destination === 'zip' && sprint.archivePath) {
+    const archiveLower = path.resolve(sprint.archivePath).toLowerCase()
+    const targetLower = path.resolve(targetPath).toLowerCase()
+    const containsArchive =
+      targetLower === archiveLower ||
+      (resolvedKind === 'folder' && isPathInside(targetPath, sprint.archivePath))
+    if (containsArchive) {
+      return {
+        ok: false,
+        error: 'That item contains this sprint’s archive. Pick a different archive location first.',
       }
     }
+  }
 
+  return { ok: true }
+}
+
+async function discardScannedItem(targetPath, resolvedKind) {
+  const verdict = await validateDiscard(targetPath, resolvedKind)
+  if (!verdict.ok) return verdict
+
+  try {
     if (sprint?.destination === 'zip') {
       await queueArchiveItem(targetPath, resolvedKind)
     } else {
@@ -1386,7 +1398,7 @@ ipcMain.handle('file:trash', async (_event, targetPath, kind) => {
     scannedMeta.delete(targetPath)
     folderMeta.delete(targetPath)
     thumbnailCache.delete(targetPath)
-    return { ok: true, destination: sprint?.destination || 'recycle' }
+    return { ok: true }
   } catch (error) {
     console.error('Unable to discard item:', error)
     const zipMode = sprint?.destination === 'zip'
@@ -1397,7 +1409,380 @@ ipcMain.handle('file:trash', async (_event, targetPath, kind) => {
         : 'Windows could not move this item to the Recycle Bin. It may be open or read-only.',
     }
   }
+}
+
+/* ------------------------------------------------------------------ */
+/* Staged sprint session                                               */
+/* ------------------------------------------------------------------ */
+
+function sessionFilePath() {
+  return path.join(app.getPath('userData'), 'active-session.json')
+}
+
+function normalizeSavedQueue(rawQueue) {
+  if (!Array.isArray(rawQueue)) return []
+  return rawQueue.filter(
+    (file) =>
+      file &&
+      typeof file === 'object' &&
+      typeof file.path === 'string' &&
+      typeof file.name === 'string' &&
+      Number.isFinite(Number(file.size)) &&
+      Number.isFinite(Number(file.modifiedAt)),
+  )
+}
+
+function normalizeSavedDecisions(rawDecisions, length) {
+  if (!Array.isArray(rawDecisions)) return []
+  return rawDecisions
+    .slice(0, length)
+    .map((decision) => (decision === 'trash' ? 'trash' : decision === 'keep' ? 'keep' : null))
+}
+
+function authorizedEntries(queue) {
+  const entries = []
+  for (const file of queue) {
+    const kind = file.isFolder ? 'folder' : 'file'
+    if (kind === 'folder') {
+      const meta = folderMeta.get(file.path)
+      if (!meta) continue
+      entries.push({
+        path: file.path,
+        kind,
+        size: meta.size,
+        modifiedAt: meta.modifiedAt,
+        fileCount: meta.fileCount,
+        partial: Boolean(meta.partial),
+      })
+    } else {
+      const meta = scannedMeta.get(file.path)
+      if (!meta) continue
+      entries.push({
+        path: file.path,
+        kind,
+        size: meta.size,
+        modifiedAt: meta.modifiedAt,
+      })
+    }
+  }
+  return entries
+}
+
+function queueFromSaved(rawQueue) {
+  return normalizeSavedQueue(rawQueue).map((file) => ({
+    ...file,
+    isFolder: Boolean(file.isFolder),
+  }))
+}
+
+function writeSessionFile(payload) {
+  const filePath = sessionFilePath()
+  sessionWriteChain = sessionWriteChain
+    .catch(() => {})
+    .then(async () => {
+      try {
+        await fsp.mkdir(path.dirname(filePath), { recursive: true })
+        const tempPath = `${filePath}.tmp`
+        await fsp.writeFile(tempPath, JSON.stringify(payload), 'utf8')
+        await fsp.rename(tempPath, filePath)
+      } catch (error) {
+        console.error('Could not persist the sprint session:', error)
+      }
+    })
+  return sessionWriteChain
+}
+
+async function loadSavedSession() {
+  try {
+    const raw = await fsp.readFile(sessionFilePath(), 'utf8')
+    if (raw.length > 4 * 1024 * 1024) throw new Error('Session file is too large.')
+    const parsed = JSON.parse(raw)
+    if (!parsed || parsed.version !== 1) throw new Error('Unknown session format.')
+
+    // A previous run quit while committing. Decisions are no longer reliable.
+    if (parsed.status === 'committing') {
+      await clearStoredSession()
+      return null
+    }
+
+    const queue = queueFromSaved(parsed.queue)
+    if (queue.length === 0) return null
+
+    const decisions = normalizeSavedDecisions(parsed.decisions, queue.length)
+    const index = Math.max(0, Math.min(queue.length, Math.round(Number(parsed.index) || 0)))
+    const roots = Array.isArray(parsed.roots)
+      ? parsed.roots.filter((root) => typeof root === 'string')
+      : []
+    const authorized = Array.isArray(parsed.authorized)
+      ? parsed.authorized.filter(
+          (entry) =>
+            entry &&
+            typeof entry.path === 'string' &&
+            (entry.kind === 'folder' || entry.kind === 'file') &&
+            Number.isFinite(Number(entry.size)) &&
+            Number.isFinite(Number(entry.modifiedAt)),
+        )
+      : []
+
+    if (!parsed.settings || typeof parsed.settings !== 'object') return null
+    if (queue.length !== authorized.length) {
+      // The authorization map is incomplete, so this session cannot be resumed safely.
+      await clearStoredSession()
+      return null
+    }
+
+    return {
+      version: 1,
+      status: 'active',
+      savedAt: Number(parsed.savedAt) || Date.now(),
+      startedAt: Number(parsed.startedAt) || Date.now(),
+      queue,
+      index,
+      decisions,
+      meta: parsed.meta,
+      settings: parsed.settings,
+      roots,
+      authorized,
+    }
+  } catch {
+    return null
+  }
+}
+
+async function clearStoredSession() {
+  await sessionWriteChain.catch(() => {})
+  stagedSession = null
+  allowedRoots = []
+  scannedMeta = new Map()
+  folderMeta = new Map()
+  thumbnailCache = new Map()
+  if (sprint?.archive) {
+    try {
+      sprint.archive.destroy()
+    } catch {
+      // The archive is already closed.
+    }
+  }
+  sprint = null
+  try {
+    await fsp.rm(sessionFilePath(), { force: true })
+  } catch {
+    // Nothing to remove.
+  }
+}
+
+function hydrateSession(saved) {
+  allowedRoots = saved.roots
+  scannedMeta = new Map()
+  folderMeta = new Map()
+  for (const entry of saved.authorized) {
+    if (entry.kind === 'folder') {
+      folderMeta.set(entry.path, {
+        size: Number(entry.size),
+        modifiedAt: Number(entry.modifiedAt),
+        fileCount: Number(entry.fileCount) || 0,
+        partial: Boolean(entry.partial),
+      })
+    } else {
+      scannedMeta.set(entry.path, {
+        size: Number(entry.size),
+        modifiedAt: Number(entry.modifiedAt),
+      })
+    }
+  }
+  const destination = saved.settings.destination === 'zip' ? 'zip' : 'recycle'
+  sprint = {
+    destination,
+    archivePath: typeof saved.settings.archivePath === 'string' ? saved.settings.archivePath : null,
+    archive: null,
+    archiveOutput: null,
+    pending: [],
+    names: new Set(),
+    archived: 0,
+  }
+  stagedSession = saved
+}
+
+async function recordCommittedReviews(saved, successes) {
+  for (let position = 0; position < saved.decisions.length; position += 1) {
+    const decision = saved.decisions[position]
+    const file = saved.queue[position]
+    if (!decision || !file) continue
+    if (decision === 'trash' && !successes.has(file.path)) continue
+
+    try {
+      await recordReview({
+        path: file.path,
+        size: file.size,
+        modifiedAt: file.modifiedAt,
+        decision,
+        kind: file.isFolder ? 'folder' : 'file',
+        fileCount: file.fileCount,
+      })
+    } catch {
+      // Review memory is best effort. Deletion results still stand.
+    }
+  }
+}
+
+async function commitStagedSession() {
+  if (commitIsRunning) {
+    return { ok: false, error: 'A sprint is already being finished.' }
+  }
+  if (scanIsRunning) {
+    return { ok: false, error: 'Finish the current scan before ending the sprint.' }
+  }
+  if (cleanupIsRunning) {
+    return { ok: false, error: 'A junk clean is running. Give it a moment.' }
+  }
+  if (!stagedSession) {
+    return { ok: false, error: 'There is no staged sprint to finish.' }
+  }
+
+  const saved = stagedSession
+  commitIsRunning = true
+  await writeSessionFile({ ...saved, status: 'committing' })
+
+  try {
+    const results = []
+    const successes = new Set()
+    let deleted = 0
+    let bytes = 0
+
+    const pending = []
+    for (let position = 0; position < saved.decisions.length; position += 1) {
+      if (saved.decisions[position] !== 'trash') continue
+      const file = saved.queue[position]
+      if (file) pending.push(file)
+    }
+
+    for (const file of pending) {
+      const kind = file.isFolder ? 'folder' : 'file'
+      const result = await discardScannedItem(file.path, kind)
+      if (result.ok) {
+        deleted += 1
+        bytes += file.size
+        successes.add(file.path)
+      }
+      results.push({
+        path: file.path,
+        name: file.name,
+        ok: result.ok,
+        error: result.error,
+      })
+    }
+
+    let archive = null
+    const sizeByPath = new Map()
+    for (let position = 0; position < saved.decisions.length; position += 1) {
+      if (saved.decisions[position] !== 'trash') continue
+      const file = saved.queue[position]
+      if (file) sizeByPath.set(file.path, file.size)
+    }
+
+    if (sprint?.destination === 'zip' && sprint.archive) {
+      archive = await finishArchive()
+
+      const failedPaths = new Set((archive.failedItems || []).map((item) => item.path))
+      for (const entry of results) {
+        if (!entry.ok) continue
+        if (!archive.ok) {
+          entry.ok = false
+          entry.error = archive.error || 'The archive could not be sealed.'
+          successes.delete(entry.path)
+        } else if (failedPaths.has(entry.path)) {
+          entry.ok = false
+          entry.error = 'The original could not be removed after the archive was sealed.'
+          successes.delete(entry.path)
+        }
+      }
+      deleted = archive.ok ? (archive.deleted || 0) : 0
+    }
+
+    bytes = results.reduce(
+      (total, entry) => (entry.ok ? total + (sizeByPath.get(entry.path) || 0) : total),
+      0,
+    )
+
+    await recordCommittedReviews(saved, successes)
+    await Promise.all([...reviewStores.values()].map((store) => flushReviewStore(store)))
+
+    const failed = results.filter((entry) => !entry.ok).length
+    await clearStoredSession()
+    commitIsRunning = false
+
+    return {
+      ok: true,
+      results,
+      deleted,
+      failed,
+      bytes,
+      archive,
+    }
+  } catch (error) {
+    console.error('Sprint commit failed:', error)
+    commitIsRunning = false
+    // Keep the sprint resumable: nothing about the marks changed, and any
+    // items that were already removed will simply fail re-validation on retry.
+    if (stagedSession === saved) {
+      await writeSessionFile({ ...saved, status: 'active' }).catch(() => {})
+    }
+    return { ok: false, error: 'The sprint could not be finished. Nothing else was removed.' }
+  }
+}
+
+ipcMain.handle('session:save', async (_event, incoming) => {
+  if (!incoming || typeof incoming !== 'object') return false
+  if (!sprint || !Array.isArray(incoming.queue) || incoming.queue.length === 0) return false
+
+  const queue = queueFromSaved(incoming.queue)
+  const authorized = authorizedEntries(queue)
+  if (authorized.length !== queue.length) return false
+
+  const decisions = normalizeSavedDecisions(incoming.decisions, queue.length)
+  const index = Math.max(0, Math.min(queue.length, Math.round(Number(incoming.index) || 0)))
+  const saved = {
+    version: 1,
+    status: 'active',
+    savedAt: Date.now(),
+    startedAt: Number(incoming.startedAt) || Date.now(),
+    queue,
+    index,
+    decisions,
+    meta: incoming.meta || null,
+    settings: incoming.settings || {},
+    roots: allowedRoots.slice(),
+    authorized,
+  }
+
+  stagedSession = saved
+  await writeSessionFile(saved)
+  return true
 })
+
+ipcMain.handle('session:load', async () => {
+  const saved = await loadSavedSession()
+  if (!saved) return { exists: false }
+
+  hydrateSession(saved)
+  const { roots, authorized, status, ...session } = saved
+  return { exists: true, session }
+})
+
+ipcMain.handle('session:clear', async () => {
+  await clearStoredSession()
+  return true
+})
+
+ipcMain.handle('session:commit', async () => {
+  try {
+    return await commitStagedSession()
+  } catch (error) {
+    console.error('Sprint commit crashed:', error)
+    return { ok: false, error: 'The sprint could not be finished. Nothing else was removed.' }
+  }
+})
+
 
 ipcMain.handle('file:thumbnail', async (_event, filePath) => {
   if (typeof filePath !== 'string' || !scannedMeta.has(filePath)) return null
@@ -1447,21 +1832,12 @@ ipcMain.handle('review:record', async (_event, entry) => {
   }
 })
 
-ipcMain.handle('sprint:finish', async () => {
-  try {
-    return await finishArchive()
-  } catch (error) {
-    return {
-      ok: false,
-      error: error?.message || 'The archive could not be sealed.',
-      archived: 0,
-    }
-  }
-})
-
 ipcMain.handle('cleanup:scan', async () => {
   if (scanIsRunning) {
     return { ok: false, error: 'Finish the current sweep before cleaning junk.' }
+  }
+  if (commitIsRunning) {
+    return { ok: false, error: 'Finish the sprint first.' }
   }
   if (cleanupIsRunning) {
     return { ok: false, error: 'A junk scan is already running.' }
@@ -1471,12 +1847,41 @@ ipcMain.handle('cleanup:scan', async () => {
   try {
     const targets = await cleanup.discoverTargets()
     const result = await cleanup.scanTargets(targets)
+
+    const targetsByGroup = new Map()
+    for (const target of targets) {
+      try {
+        const stats = await fsp.stat(target.path)
+        if (!stats.isDirectory()) continue
+      } catch {
+        continue
+      }
+      const bucket = targetsByGroup.get(target.id) || []
+      bucket.push(target.path)
+      targetsByGroup.set(target.id, bucket)
+    }
+
+    const samplesByGroup = new Map()
+    for (const candidate of result.candidates) {
+      const bucket = samplesByGroup.get(candidate.group) || []
+      if (bucket.length < 8) {
+        bucket.push({ path: candidate.path, size: candidate.size })
+        samplesByGroup.set(candidate.group, bucket)
+      }
+    }
+
+    const groups = result.groups.map((group) => ({
+      ...group,
+      targets: targetsByGroup.get(group.id) || [],
+      samples: samplesByGroup.get(group.id) || [],
+    }))
+
     cleanupState = { candidates: result.candidates, scannedAt: Date.now() }
     return {
       ok: true,
       files: result.files,
       bytes: result.bytes,
-      groups: result.groups,
+      groups,
       truncated: result.truncated,
       targets: result.targetCount,
     }
@@ -1488,9 +1893,12 @@ ipcMain.handle('cleanup:scan', async () => {
   }
 })
 
-ipcMain.handle('cleanup:run', async () => {
+ipcMain.handle('cleanup:run', async (_event, groups) => {
   if (scanIsRunning) {
     return { ok: false, error: 'Finish the current sweep before cleaning junk.' }
+  }
+  if (commitIsRunning) {
+    return { ok: false, error: 'Finish the sprint first.' }
   }
   if (cleanupIsRunning) {
     return { ok: false, error: 'A junk clean is already running.' }
@@ -1508,13 +1916,38 @@ ipcMain.handle('cleanup:run', async () => {
       return { ok: false, error: 'That junk scan is stale. Check again before cleaning.' }
     }
 
-    const result = await cleanup.deleteCandidates(state.candidates)
+    let candidates = state.candidates
+    if (Array.isArray(groups)) {
+      const ids = new Set(groups.filter((id) => typeof id === 'string'))
+      candidates = candidates.filter((candidate) => ids.has(candidate.group))
+    }
+    if (candidates.length === 0) {
+      return { ok: false, error: 'Select at least one group to clean.' }
+    }
+
+    const result = await cleanup.deleteCandidates(candidates)
     return { ok: true, ...result }
   } catch (error) {
     console.error('Junk clean failed:', error)
     return { ok: false, error: 'The clean hit a problem. Some files may remain.' }
   } finally {
     cleanupIsRunning = false
+  }
+})
+
+ipcMain.handle('cleanup:reveal', async (_event, targetPath) => {
+  if (typeof targetPath !== 'string' || targetPath.length === 0) return { ok: false }
+
+  try {
+    const stats = await fsp.stat(targetPath)
+    if (stats.isDirectory()) {
+      const error = await shell.openPath(targetPath)
+      return { ok: !error }
+    }
+    shell.showItemInFolder(targetPath)
+    return { ok: true }
+  } catch {
+    return { ok: false }
   }
 })
 
@@ -1573,14 +2006,20 @@ let quitting = false
 
 app.on('before-quit', (event) => {
   if (quitting) return
-  if (sprint?.archive) {
+  if (sprint?.archive || commitIsRunning) {
     event.preventDefault()
     quitting = true
-    void finishArchive().finally(() => {
-      void Promise.all(
-        [...reviewStores.values()].map((store) => flushReviewStore(store)),
-      ).finally(() => app.quit())
-    })
+    void (async () => {
+      try {
+        await finishArchive()
+      } finally {
+        await sessionWriteChain.catch(() => {})
+        await Promise.all(
+          [...reviewStores.values()].map((store) => flushReviewStore(store)),
+        ).catch(() => {})
+        app.quit()
+      }
+    })()
   }
 })
 

@@ -279,13 +279,7 @@ function SwipeCard({
               aria-hidden={!showLeftStamp}
             >
               {zipMode ? <Archive size={20} /> : <Trash2 size={20} />}
-              {zipMode
-                ? file.isFolder
-                  ? 'ARCHIVE PACK'
-                  : 'ARCHIVE'
-                : file.isFolder
-                  ? 'TRASH PACK'
-                  : 'TRASH'}
+              {file.isFolder ? 'MARK PACK' : 'MARKED'}
             </div>
             <div
               className="swipe-stamp swipe-stamp-keep"
@@ -529,7 +523,11 @@ export function Deck({
             Sweep in progress
           </div>
           <h1>Make the call.</h1>
-          <p>{zipMode ? 'Left to archive. Right to keep.' : 'Left to recycle. Right to keep.'}</p>
+          <p>
+            {zipMode
+              ? 'Left marks for the archive. Nothing leaves until you confirm.'
+              : 'Left marks for delete. Nothing leaves until you confirm.'}
+          </p>
         </div>
 
         <div className="run-metrics">
@@ -551,7 +549,7 @@ export function Deck({
             </span>
             <span className="metric-copy">
               <strong>{formatNumber(session.trashed)}</strong>
-              <small>{zipMode ? 'archived' : 'recycled'}</small>
+              <small>marked</small>
             </span>
           </div>
 
@@ -561,7 +559,7 @@ export function Deck({
             </span>
             <span className="metric-copy">
               <strong>{formatBytes(session.bytes)}</strong>
-              <small>reclaimed</small>
+              <small>{zipMode ? 'to archive' : 'to reclaim'}</small>
             </span>
           </div>
         </div>
@@ -573,7 +571,7 @@ export function Deck({
           disabled={busy}
         >
           <X size={15} />
-          End run
+          End &amp; review
         </button>
       </header>
 
@@ -584,7 +582,7 @@ export function Deck({
         <div className="run-progress" aria-hidden="true">
           <span style={{ width: `${progress}%` }} />
         </div>
-        <span>{formatNumber(session.xp)} XP this run</span>
+        <span>{formatNumber(session.xp)} XP pending</span>
       </div>
 
       <div className="deck-area">
@@ -616,7 +614,7 @@ export function Deck({
             <div className="deck-finished">
               <Sparkles size={28} />
               <strong>Deck cleared.</strong>
-              <span>Tallying the damage…</span>
+              <span>Building your final list…</span>
             </div>
           )}
         </div>
@@ -629,12 +627,12 @@ export function Deck({
             className="swipe-control trash-control"
             onClick={() => void trigger('left')}
             disabled={!active || busy || blocked}
-            aria-label={zipMode ? 'Move file into the sprint archive' : 'Move file to the Recycle Bin'}
+            aria-label="Mark this item for deletion (not deleted yet)"
           >
             <Trash2 size={25} />
           </button>
           <span className="control-label">
-            <kbd>←</kbd> {zipMode ? 'Archive' : 'Trash'}
+            <kbd>←</kbd> Mark
           </span>
         </div>
 

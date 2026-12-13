@@ -38,8 +38,9 @@ export function Welcome({ folders, onPickFolders, onStartScan, onAutoClean }: We
 
         <p className="lede">
           Pick folders, a whole drive, or the full device. SwipeClean digs through the pile,
-          then serves it up one file at a time. Left to discard. Right to keep. Game and app
-          folders are handled as all-or-nothing packs.
+          then serves it up one file at a time. Left marks for delete, right keeps — and nothing
+          is removed until you review the list and confirm at the end. Game and app folders are
+          handled as all-or-nothing packs.
         </p>
 
         <div className="welcome-actions">
@@ -74,8 +75,7 @@ export function Welcome({ folders, onPickFolders, onStartScan, onAutoClean }: We
 
         <div className="safety-pill">
           <ShieldCheck size={15} />
-          Choose Recycle Bin or a ZIP archive before every sprint. Sensitive system files are
-          always skipped.
+          Mark now, confirm later. Nothing is deleted until you approve the final list.
         </div>
 
         <div className="quick-clean">
