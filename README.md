@@ -1,7 +1,7 @@
 # SwipeClean
 
-A gamified Windows file cleaner. Point it at the folders that need taming — or at the whole
-device or an entire drive — and SwipeClean deals the clutter it finds into a Tinder-style deck.
+A gamified Windows file cleaner. Point it at the folders that need taming, or at the whole
+device or an entire drive, and SwipeClean deals the clutter it finds into a Tinder-style deck.
 Swipe left (or press `←`) to mark for deletion, swipe right (or press `→`) to keep. Build combos,
 earn XP, keep a daily streak, and watch the reclaimed space add up. Nothing is deleted while you
 swipe: every mark waits for a final review and an explicit confirmation.
@@ -13,7 +13,7 @@ swipe: every mark waits for a final review and an explicit confirmation.
 1. **Set the rules.** Choose what to scan, filter by file type, size, or age, then pick where
    discarded material goes for this sprint: the Recycle Bin or a ZIP archive.
 2. **Swipe the deck.** Every card is scored from size, age, duplicates, and clutter clues. Folder
-   packs are treated as all-or-nothing units. Left only **marks** an item — the disk is untouched.
+   packs are treated as all-or-nothing units. Left only **marks** an item; the disk is untouched.
 3. **Review the marks.** When the deck runs out (or you press **End & review**), the final check
    lists everything marked for deletion and everything staying put. Flip any decision, open the
    item in Explorer, then confirm. Nothing is removed before that confirmation.
@@ -35,13 +35,13 @@ are re-validated against the disk when the sprint is committed.
 
 ## Scan scopes and filters
 
-- **My folders** — any mix of up to 12 folders you pick.
-- **Full device** — your standard user folders (Desktop, Documents, Downloads, Pictures, Music,
+- **My folders**: any mix of up to 12 folders you pick.
+- **Full device**: your standard user folders (Desktop, Documents, Downloads, Pictures, Music,
   Videos) on every fixed drive.
-- **Entire drive** — a full drive walk with system locations skipped.
-- **Filters** — file type, minimum size (10 MB through 5 GB), and last-touched age (30 days
+- **Entire drive**: a full drive walk with system locations skipped.
+- **Filters**: file type, minimum size (10 MB through 5 GB), and last-touched age (30 days
   through 2+ years). Filters apply to folder packs too, but choosing a file type hides packs.
-- **Deck order** — best match, largest first, oldest first, newest first, or name A–Z. Set it per
+- **Deck order**: best match, largest first, oldest first, newest first, or name A–Z. Set it per
   sprint alongside the filters.
 
 Sweeps are bounded so they stay predictable: up to 40,000 files and 20,000 folders are walked,
@@ -51,7 +51,7 @@ and the top 300 candidates are dealt into the deck.
 
 Game, app, and project folders are detected from marker files, executables, content folders, and
 recognisable folder names. They appear as a single **folder pack** card with the file count and
-combined size. A pack is one decision — every file inside stays or goes together. Individual files
+combined size. A pack is one decision: every file inside stays or goes together. Individual files
 inside a pack are never offered for separate deletion. Ordinary photo, document, and music folders
 stay as individual files.
 
@@ -67,9 +67,9 @@ subfolder.
 
 ## Discard destination, chosen every sprint
 
-- **Recycle Bin** — the safe default. On confirmation, marked files and folder packs go through
+- **Recycle Bin**: the safe default. On confirmation, marked files and folder packs go through
   `shell.trashItem`, so Windows can restore them.
-- **ZIP archive** — on confirmation, marked items are packed into one `.zip`. Originals are deleted
+- **ZIP archive**: on confirmation, marked items are packed into one `.zip`. Originals are deleted
   only after the archive finalises successfully. If sealing fails, the originals are left untouched.
 
 Decisions are staged in the app until you confirm the final list. Backing out with **Keep
@@ -88,7 +88,7 @@ standard junk locations and removes what it finds in a single pass:
 
 Nothing is deleted until you confirm. Each group can be expanded to see the exact cache folders
 and a sample of the files that would be removed; the **Open** buttons launch those folders in
-Explorer so you can inspect them yourself. Uncheck any group you want to keep — shader caches and
+Explorer so you can inspect them yourself. Uncheck any group you want to keep; shader caches and
 launcher caches often belong to games you still play. Files that are in use, newer than an hour, or
 changed since the scan are skipped rather than forced. Junk deletion is permanent and does not use
 the Recycle Bin.
@@ -97,7 +97,7 @@ the Recycle Bin.
 
 Quick clean only touches the cache folders above. Documents, Downloads, pictures, app data,
 passwords, cookies, browsing history, bookmarks, and system files are never included, and whole
-folders are never removed — only individual files inside the known cache locations.
+folders are never removed; only individual files inside the known cache locations.
 
 ## Why it is safe
 
