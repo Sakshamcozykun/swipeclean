@@ -16,31 +16,20 @@ import type {
   CleanupRunResult,
   DecisionAction,
   DecisionResult,
-  DriveInfo,
-  Profile,
   ScanMeta,
   ScanProgress,
-  ScanRequest,
   ScanSettings,
   ScannedFile,
   SessionCommitResult,
   SessionStats,
   SprintFinishResult,
-  SprintSession,
-  ToastMessage,
 } from './types'
-import { formatBytes, levelInfo, xpForTrash } from './lib/format'
-import {
-  DAILY_GOAL,
-  applyTrashToProfile,
-  loadFolders,
-  loadProfile,
-  loadSettings,
-  rollDailyProfile,
-  saveFolders,
-  saveProfile,
-  saveSettings,
-} from './lib/storage'
+import { formatBytes, levelInfo } from './lib/format'
+import { buildScanRequest, mergeFolders } from './lib/scan-request'
+import { delay, deriveSession, summariseCommit } from './lib/session'
+import { useProfileState } from './hooks/useProfileState'
+import { useToast } from './hooks/useToast'
+import { useStartupState } from './hooks/useStartupState'
 import {
   playClickSound,
   playComboSound,
@@ -49,79 +38,14 @@ import {
   playKeepSound,
   playLevelSound,
   playTrashSound,
-  setSoundEnabled,
 } from './lib/sound'
 
 type AppPhase = 'welcome' | 'scanning' | 'deck' | 'review' | 'summary'
 
-function emptySession(startedAt = Date.now()): SessionStats {
-  return {
-    trashed: 0,
-    kept: 0,
-    bytes: 0,
-    xp: 0,
-    reviewed: 0,
-    bestCombo: 0,
-    startedAt,
-  }
-}
-
-/** Replay staged decisions to keep stats, combo, and pending XP consistent. */
-function deriveSession(
-  queue: ScannedFile[],
-  decisions: DecisionAction[],
-  startedAt: number,
-): { session: SessionStats; combo: number } {
-  let combo = 0
-  let bestCombo = 0
-  let trashed = 0
-  let kept = 0
-  let bytes = 0
-  let xp = 0
-  let reviewed = 0
-
-  for (let position = 0; position < decisions.length; position += 1) {
-    const decision = decisions[position]
-    const file = queue[position]
-    if (!decision || !file) continue
-    reviewed += 1
-
-    if (decision === 'keep') {
-      kept += 1
-      combo = 0
-      continue
-    }
-
-    trashed += 1
-    bytes += file.size
-    combo += 1
-    bestCombo = Math.max(bestCombo, combo)
-    xp += xpForTrash(file.size, combo)
-  }
-
-  return {
-    session: {
-      trashed,
-      kept,
-      bytes,
-      xp,
-      reviewed,
-      bestCombo,
-      startedAt,
-    },
-    combo,
-  }
-}
-
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms))
-}
-
 export default function App() {
-  const [folders, setFolders] = useState<string[]>(() => loadFolders())
-  const [profile, setProfile] = useState<Profile>(() => loadProfile())
-  const [settings, setSettings] = useState<ScanSettings>(() => loadSettings())
-  const [drives, setDrives] = useState<DriveInfo[]>([])
+  const { folders, setFolders, profile, setProfile, settings, setSettings, profileRef } =
+    useProfileState()
+  const { toast, showToast } = useToast()
   const [setupOpen, setSetupOpen] = useState(false)
   const [autoCleanOpen, setAutoCleanOpen] = useState(false)
   const [phase, setPhase] = useState<AppPhase>('welcome')
@@ -132,7 +56,6 @@ export default function App() {
   const [scanMeta, setScanMeta] = useState<ScanMeta | null>(null)
   const [scanProgress, setScanProgress] = useState<ScanProgress | null>(null)
   const [cancelling, setCancelling] = useState(false)
-  const [toast, setToast] = useState<ToastMessage | null>(null)
   const [levelUp, setLevelUp] = useState<number | null>(null)
   const [confettiBurst, setConfettiBurst] = useState(0)
   const [archive, setArchive] = useState<SprintFinishResult | null>(null)
@@ -140,14 +63,13 @@ export default function App() {
   const [finalSession, setFinalSession] = useState<SessionStats | null>(null)
   const [committing, setCommitting] = useState(false)
   const [commitError, setCommitError] = useState<string | null>(null)
-  const [resumeOffer, setResumeOffer] = useState<SprintSession | null>(null)
   const [resumeBusy, setResumeBusy] = useState(false)
 
-  const profileRef = useRef(profile)
   const scanningRef = useRef(false)
-  const toastTimerRef = useRef<number | null>(null)
   const celebrationRef = useRef(false)
   const committingRef = useRef(false)
+
+  const { drives, resumeOffer, setResumeOffer } = useStartupState(scanningRef)
 
   const { session: pendingSession, combo } = useMemo(
     () => deriveSession(queue, decisions, sessionStartedAt),
@@ -155,69 +77,13 @@ export default function App() {
   )
   const session = finalSession ?? pendingSession
   const reviewedCount = pendingSession.reviewed
-  const unreviewed = Math.max(0, queue.length - index)
   const zipMode = (scanMeta?.destination ?? settings.destination) === 'zip'
-
-  useEffect(() => {
-    saveFolders(folders)
-  }, [folders])
-
-  useEffect(() => {
-    profileRef.current = profile
-    saveProfile(profile)
-  }, [profile])
-
-  useEffect(() => {
-    saveSettings(settings)
-  }, [settings])
-
-  useEffect(() => {
-    setSoundEnabled(profile.soundOn)
-  }, [profile.soundOn])
 
   useEffect(() => {
     if (!window.swipeclean) return
     return window.swipeclean.onScanProgress((nextProgress) => {
       setScanProgress(nextProgress)
     })
-  }, [])
-
-  useEffect(() => {
-    if (!window.swipeclean) return
-    let cancelled = false
-    void window.swipeclean.listDrives().then((list) => {
-      if (!cancelled) setDrives(list)
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [])
-
-  useEffect(() => {
-    if (!window.swipeclean) return
-    let cancelled = false
-    void window.swipeclean.loadSession().then((result) => {
-      if (cancelled || scanningRef.current) return
-      if (result.exists && result.session && result.session.queue.length > 0) {
-        setResumeOffer(result.session)
-      }
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [])
-
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      setProfile((current) => rollDailyProfile(current))
-    }, 60_000)
-    return () => window.clearInterval(timer)
-  }, [])
-
-  useEffect(() => {
-    return () => {
-      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current)
-    }
   }, [])
 
   useEffect(() => {
@@ -258,18 +124,6 @@ export default function App() {
       .catch(() => {})
   }, [decisions, index, phase, queue, scanMeta, sessionStartedAt, settings])
 
-  const showToast = useCallback(
-    (
-      message: Omit<ToastMessage, 'id'>,
-      duration = 2800,
-    ) => {
-      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current)
-      setToast({ ...message, id: Date.now() + Math.random() })
-      toastTimerRef.current = window.setTimeout(() => setToast(null), duration)
-    },
-    [],
-  )
-
   const handlePickFolders = useCallback(async () => {
     if (!window.swipeclean) return
     playClickSound()
@@ -286,29 +140,15 @@ export default function App() {
           4600,
         )
       }
-      if (result.paths.length === 0) return
-
-      const existing = new Set(folders.map((folder) => folder.toLowerCase()))
-      const next = [...folders]
-      let addedCount = 0
-
-      for (const folder of result.paths) {
-        const key = folder.toLowerCase()
-        if (existing.has(key) || next.length >= 12) continue
-        next.push(folder)
-        existing.add(key)
-        addedCount += 1
-      }
+      const { folders: next, added } = mergeFolders(folders, result.paths)
+      if (added === 0) return
 
       setFolders(next)
-
-      if (addedCount > 0) {
-        showToast({
-          tone: 'info',
-          title: addedCount === 1 ? 'Folder added' : `${addedCount} folders added`,
-          detail: 'Ready when you are.',
-        })
-      }
+      showToast({
+        tone: 'info',
+        title: added === 1 ? 'Folder added' : `${added} folders added`,
+        detail: 'Ready when you are.',
+      })
     } catch {
       showToast(
         {
@@ -382,19 +222,7 @@ export default function App() {
       setSettings(effectiveSettings)
       setSetupOpen(false)
 
-      const request: ScanRequest = {
-        folders,
-        scope: effectiveSettings.scope,
-        drive: effectiveSettings.scope === 'drive' ? effectiveSettings.drive : null,
-        filters: {
-          categories: effectiveSettings.categories,
-          minBytes: effectiveSettings.minBytes,
-          olderThanDays: effectiveSettings.olderThanDays,
-        },
-        destination: effectiveSettings.destination,
-        archivePath: effectiveSettings.archivePath,
-        sortBy: effectiveSettings.sortBy,
-      }
+      const request = buildScanRequest(effectiveSettings, folders)
 
       scanningRef.current = true
       celebrationRef.current = false
@@ -651,56 +479,21 @@ export default function App() {
         (result.results || []).filter((entry) => entry.ok).map((entry) => entry.path),
       )
 
-      let nextProfile = profileRef.current
-      let comboRun = 0
-      let bestCombo = 0
-      let trashed = 0
-      let kept = 0
-      let bytes = 0
-      let xp = 0
-      let reviewed = 0
-
-      for (let position = 0; position < decisions.length; position += 1) {
-        const decision = decisions[position]
-        const file = queue[position]
-        if (!decision || !file) continue
-        reviewed += 1
-
-        if (decision === 'keep') {
-          kept += 1
-          comboRun = 0
-          continue
-        }
-        if (!succeeded.has(file.path)) continue
-
-        comboRun += 1
-        bestCombo = Math.max(bestCombo, comboRun)
-        const gain = xpForTrash(file.size, comboRun)
-        xp += gain
-        trashed += 1
-        bytes += file.size
-        nextProfile = applyTrashToProfile(nextProfile, file.size, gain)
-      }
-
-      nextProfile = {
-        ...nextProfile,
-        bestCombo: Math.max(nextProfile.bestCombo, bestCombo),
-      }
-
-      const previousLevel = levelInfo(profileRef.current.xp).level
-      const nextLevel = levelInfo(nextProfile.xp).level
-      profileRef.current = nextProfile
-      setProfile(nextProfile)
-
-      setFinalSession({
-        trashed,
-        kept,
-        bytes,
-        xp,
-        reviewed,
-        bestCombo,
+      const summary = summariseCommit({
+        queue,
+        decisions,
+        succeeded,
+        profile: profileRef.current,
         startedAt: sessionStartedAt,
       })
+      const finalStats = summary.session
+
+      const previousLevel = levelInfo(profileRef.current.xp).level
+      const nextLevel = levelInfo(summary.profile.xp).level
+      profileRef.current = summary.profile
+      setProfile(summary.profile)
+
+      setFinalSession(finalStats)
       setCommitResult(result)
       setArchive(result.archive ?? null)
       setCommitting(false)
@@ -713,12 +506,12 @@ export default function App() {
       }
 
       const failed = result.failed ?? 0
-      if (trashed > 0) {
+      if (finalStats.trashed > 0) {
         showToast(
           {
             tone: 'success',
             title: zipMode ? 'Sprint archived' : 'Sprint confirmed',
-            detail: `${trashed} item${trashed === 1 ? '' : 's'} ${
+            detail: `${finalStats.trashed} item${finalStats.trashed === 1 ? '' : 's'} ${
               zipMode ? 'packed and removed' : 'sent to the Recycle Bin'
             }${failed > 0 ? ` · ${failed} could not be removed` : ''}`,
           },
@@ -804,7 +597,6 @@ export default function App() {
     const nextProfile = { ...profileRef.current, soundOn }
     profileRef.current = nextProfile
     setProfile(nextProfile)
-    setSoundEnabled(soundOn)
     if (soundOn) playClickSound()
   }, [])
 
