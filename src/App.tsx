@@ -12,6 +12,7 @@ import { Confetti } from './components/Confetti'
 import { Toast } from './components/Toast'
 import { SprintSetup } from './components/SprintSetup'
 import { AutoClean } from './components/AutoClean'
+import { ViewControls } from './components/ViewControls'
 import type {
   CleanupRunResult,
   DecisionAction,
@@ -30,6 +31,7 @@ import { delay, deriveSession, summariseCommit } from './lib/session'
 import { useProfileState } from './hooks/useProfileState'
 import { useToast } from './hooks/useToast'
 import { useStartupState } from './hooks/useStartupState'
+import { useUiPrefs } from './hooks/useUiPrefs'
 import {
   playClickSound,
   playComboSound,
@@ -46,6 +48,7 @@ export default function App() {
   const { folders, setFolders, profile, setProfile, settings, setSettings, profileRef } =
     useProfileState()
   const { toast, showToast } = useToast()
+  const ui = useUiPrefs()
   const [setupOpen, setSetupOpen] = useState(false)
   const [autoCleanOpen, setAutoCleanOpen] = useState(false)
   const [phase, setPhase] = useState<AppPhase>('welcome')
@@ -655,7 +658,20 @@ export default function App() {
 
   return (
     <div className={`app phase-${phase}`}>
-      <TitleBar dayStreak={profile.dayStreak} />
+      <TitleBar dayStreak={profile.dayStreak}>
+        <ViewControls
+          theme={ui.theme}
+          zoom={ui.zoom}
+          minZoom={ui.minZoom}
+          maxZoom={ui.maxZoom}
+          zoomStep={ui.zoomStep}
+          onToggleTheme={ui.toggleTheme}
+          onZoomChange={ui.setZoom}
+          onZoomIn={() => ui.nudgeZoom(ui.zoomStep)}
+          onZoomOut={() => ui.nudgeZoom(-ui.zoomStep)}
+          onZoomReset={ui.resetZoom}
+        />
+      </TitleBar>
 
       <div className="app-shell">
         <Sidebar

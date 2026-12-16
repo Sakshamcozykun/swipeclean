@@ -132,6 +132,8 @@ folders are never removed; only individual files inside the known cache location
   sound effects
 - Daily quest (10 files) and a daily cleanup streak
 - Session summary with reclaimed space, best combo, XP, archive status, and failed deletions
+- Light and dark themes, remembered between launches
+- Interface zoom from the title bar slider, `Ctrl` + `+` / `-` / `0`, or a pinch / `Ctrl` + wheel
 
 ## Run it
 

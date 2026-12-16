@@ -16,6 +16,8 @@ contextBridge.exposeInMainWorld('swipeclean', {
   scanCleanup: () => ipcRenderer.invoke('cleanup:scan'),
   runCleanup: (groups) => ipcRenderer.invoke('cleanup:run', groups),
   revealCleanupPath: (targetPath) => ipcRenderer.invoke('cleanup:reveal', targetPath),
+  setZoom: (factor) => ipcRenderer.send('view:zoom', factor),
+  setTheme: (colors) => ipcRenderer.send('view:theme', colors),
   onScanProgress: (callback) => {
     const listener = (_event, payload) => callback(payload)
     ipcRenderer.on('scan:progress', listener)

@@ -272,6 +272,8 @@ export interface SwipeCleanApi {
   runCleanup: (groups?: CleanupGroupId[]) => Promise<CleanupRunResult>
   revealCleanupPath: (targetPath: string) => Promise<RevealResult>
   onScanProgress: (callback: (progress: ScanProgress) => void) => () => void
+  setZoom: (factor: number) => void
+  setTheme: (colors: { background: string; symbol: string }) => void
 }
 
 declare global {

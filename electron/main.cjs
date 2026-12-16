@@ -1321,6 +1321,54 @@ ipcMain.handle('cleanup:reveal', (_event, targetPath) => junkCleaner.reveal(targ
 /* Window                                                              */
 /* ------------------------------------------------------------------ */
 
+const TITLEBAR_HEIGHT = 44
+const HEX_COLOR = /^#[0-9a-f]{6}$/i
+
+// The renderer owns theme and zoom (they are persisted in localStorage), so
+// this is only the mirror the OS needs: the window background and, on Windows,
+// the colours of the caption buttons it draws over our title bar.
+const viewState = {
+  zoom: 1,
+  background: '#0b0c10',
+  symbol: '#f4f1e8',
+}
+
+function applyWindowChrome() {
+  if (!mainWindow || mainWindow.isDestroyed()) return
+
+  mainWindow.setBackgroundColor(viewState.background)
+
+  if (process.platform !== 'win32') return
+
+  // The caption buttons are not part of the page, so they do not scale with
+  // the zoom factor. Match their height to the scaled title bar instead.
+  mainWindow.setTitleBarOverlay({
+    color: viewState.background,
+    symbolColor: viewState.symbol,
+    height: Math.round(TITLEBAR_HEIGHT * viewState.zoom),
+  })
+}
+
+function isTrustedSender(event) {
+  return Boolean(mainWindow) && !mainWindow.isDestroyed() && event.sender === mainWindow.webContents
+}
+
+ipcMain.on('view:zoom', (event, factor) => {
+  if (!isTrustedSender(event) || typeof factor !== 'number' || !Number.isFinite(factor)) return
+  viewState.zoom = Math.min(1.6, Math.max(0.8, factor))
+  event.sender.setZoomFactor(viewState.zoom)
+  applyWindowChrome()
+})
+
+ipcMain.on('view:theme', (event, colors) => {
+  if (!isTrustedSender(event) || !colors || typeof colors !== 'object') return
+  const { background, symbol } = colors
+  if (!HEX_COLOR.test(background) || !HEX_COLOR.test(symbol)) return
+  viewState.background = background
+  viewState.symbol = symbol
+  applyWindowChrome()
+})
+
 function createWindow() {
   const isWindows = process.platform === 'win32'
 
