@@ -37,10 +37,9 @@ export function Welcome({ folders, onPickFolders, onStartScan, onAutoClean }: We
         </h1>
 
         <p className="lede">
-          Pick folders, a whole drive, or the full device. SwipeClean digs through the pile,
-          then serves it up one file at a time. Left marks for delete, right keeps — and nothing
-          is removed until you review the list and confirm at the end. Game and app folders are
-          handled as all-or-nothing packs.
+          Pick folders, a drive, or the whole device. SwipeClean serves the pile up one file
+          at a time — left marks for delete, right keeps. Nothing moves until you confirm the
+          final list.
         </p>
 
         <div className="welcome-actions">
@@ -55,7 +54,7 @@ export function Welcome({ folders, onPickFolders, onStartScan, onAutoClean }: We
           </button>
         </div>
 
-        {hasFolders ? (
+        {hasFolders && (
           <div className="ready-strip">
             <span className="ready-dot" />
             <span>
@@ -67,10 +66,6 @@ export function Welcome({ folders, onPickFolders, onStartScan, onAutoClean }: We
               {folders.length > 3 ? ` · +${folders.length - 3}` : ''}
             </span>
           </div>
-        ) : (
-          <p className="welcome-note">
-            No folders picked yet? You can still sweep the full device or an entire drive.
-          </p>
         )}
 
         <div className="safety-pill">

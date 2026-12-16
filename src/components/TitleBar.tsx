@@ -1,10 +1,12 @@
 import { Flame } from 'lucide-react'
+import type { ReactNode } from 'react'
 
 interface TitleBarProps {
   dayStreak: number
+  children?: ReactNode
 }
 
-export function TitleBar({ dayStreak }: TitleBarProps) {
+export function TitleBar({ dayStreak, children }: TitleBarProps) {
   return (
     <header className="titlebar">
       <div className="titlebar-left">
@@ -19,9 +21,7 @@ export function TitleBar({ dayStreak }: TitleBarProps) {
           {dayStreak > 0 ? `${dayStreak} day streak` : 'start a streak'}
         </span>
       </div>
-      <div className="titlebar-ticker" aria-hidden="true">
-        SWIPE <span>·</span> KEEP <span>·</span> REPEAT
-      </div>
+      {children}
     </header>
   )
 }
