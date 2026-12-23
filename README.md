@@ -1,18 +1,18 @@
-# SwipeClean
+﻿# SwipeClean
 
 A gamified Windows file cleaner. Point it at the folders that need taming, or at the whole
 device or an entire drive, and SwipeClean deals the clutter it finds into a swipeable deck.
-Swipe left (or press `←`) to mark for deletion, swipe right (or press `→`) to keep. Build combos,
+Swipe left (or press `ΓåÉ`) to mark for deletion, swipe right (or press `ΓåÆ`) to keep. Build combos,
 earn XP, keep a daily streak, and watch the reclaimed space add up. Nothing is deleted while you
 swipe: every mark waits for a final review and an explicit confirmation.
 
-![SwipeClean welcome](docs/welcome.png)
+![SwipeClean welcome](docs/screenshots/welcome.png)
 
 The UI is styled as a night-time stationery desk and card catalog: warm graphite surfaces, cream
 index cards, ink stamps for **Marked** and **Kept**, a ledger-sheet summary with a **Reviewed**
 seal, and lime highlighter as the single accent.
 
-![SwipeClean deck](docs/deck.png)
+![SwipeClean deck](docs/screenshots/deck.png)
 
 ## How a scan works
 
@@ -27,7 +27,7 @@ seal, and lime highlighter as the single accent.
 4. **See the result.** The summary shows what actually happened, including any item Windows
    refused to remove, plus space reclaimed, best combo, XP earned, and where the archive landed.
 
-![Final review](docs/review.png)
+![Final review](docs/screenshots/review.png)
 
 ## Unfinished scans resume
 
@@ -36,9 +36,9 @@ mid-scan, reopening it offers to **Resume scan** or **Start fresh**. Resuming re
 and the marks; starting fresh closes the old scan without touching a single file. Saved items
 are re-validated against the disk when the scan is confirmed.
 
-![Resume prompt](docs/resume.png)
+![Resume prompt](docs/screenshots/resume.png)
 
-![Scan setup](docs/setup.png)
+![Scan setup](docs/screenshots/setup.png)
 
 ## Scan scopes and filters
 
@@ -48,7 +48,7 @@ are re-validated against the disk when the scan is confirmed.
 - **Entire drive**: a full drive walk with system locations skipped.
 - **Filters**: file type, minimum size (10 MB through 5 GB), and last-touched age (30 days
   through 2+ years). Filters apply to folder packs too, but choosing a file type hides packs.
-- **Deck order**: best match, largest first, oldest first, newest first, or name A–Z. Set it per
+- **Deck order**: best match, largest first, oldest first, newest first, or name AΓÇôZ. Set it per
   scan alongside the filters.
 
 Scans are bounded so they stay predictable: up to 40,000 files and 20,000 folders are walked,
@@ -62,7 +62,7 @@ combined size. A pack is one decision: every file inside stays or goes together.
 inside a pack are never offered for separate deletion. Ordinary photo, document, and music folders
 stay as individual files.
 
-![Folder pack](docs/bundle.png)
+![Folder pack](docs/screenshots/bundle.png)
 
 ## Reviewed items are remembered
 
@@ -101,7 +101,7 @@ launcher caches often belong to games you still play. Files that are in use, new
 changed since the scan are skipped rather than forced. Junk deletion is permanent and does not use
 the Recycle Bin.
 
-![Quick clean](docs/autoclean.png)
+![Quick clean](docs/screenshots/autoclean.png)
 
 Quick clean only touches the cache folders above. Documents, Downloads, pictures, app data,
 passwords, cookies, browsing history, bookmarks, and system files are never included, and whole
@@ -175,7 +175,7 @@ scripts/make-icon.ps1   regenerates build/icon.ico and build/icon.png
 
 ## Notes
 
-- The UI is designed for the 1240×840 default window and stays usable down to 1040×700.
+- The UI is designed for the 1240├ù840 default window and stays usable down to 1040├ù700.
 - Profile, folders, scan settings, XP, and streak data are stored in `localStorage` on this
   machine. Unfinished scan state lives in `active-session.json` under the app's user-data folder.
 - ZIP mode needs free space for both the archive and the originals until sealing completes.
