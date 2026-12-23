@@ -1329,8 +1329,8 @@ const HEX_COLOR = /^#[0-9a-f]{6}$/i
 // the colours of the caption buttons it draws over our title bar.
 const viewState = {
   zoom: 1,
-  background: '#0b0c10',
-  symbol: '#f4f1e8',
+  background: '#161513',
+  symbol: '#efe9de',
 }
 
 function applyWindowChrome() {
@@ -1378,15 +1378,15 @@ function createWindow() {
     minWidth: 1040,
     minHeight: 700,
     show: false,
-    backgroundColor: '#0b0c10',
+    backgroundColor: '#12110f',
     autoHideMenuBar: true,
     title: 'SwipeClean',
     ...(isWindows
       ? {
           titleBarStyle: 'hidden',
           titleBarOverlay: {
-            color: '#0b0c10',
-            symbolColor: '#f4f1e8',
+            color: '#161513',
+            symbolColor: '#efe9de',
             height: 44,
           },
         }

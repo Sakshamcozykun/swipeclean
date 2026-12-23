@@ -1,37 +1,44 @@
 # SwipeClean
 
 A gamified Windows file cleaner. Point it at the folders that need taming, or at the whole
-device or an entire drive, and SwipeClean deals the clutter it finds into a Tinder-style deck.
+device or an entire drive, and SwipeClean deals the clutter it finds into a swipeable deck.
 Swipe left (or press `←`) to mark for deletion, swipe right (or press `→`) to keep. Build combos,
 earn XP, keep a daily streak, and watch the reclaimed space add up. Nothing is deleted while you
 swipe: every mark waits for a final review and an explicit confirmation.
 
+![SwipeClean welcome](docs/welcome.png)
+
+The UI is styled as a night-time stationery desk and card catalog: warm graphite surfaces, cream
+index cards, ink stamps for **Marked** and **Kept**, a ledger-sheet summary with a **Reviewed**
+seal, and lime highlighter as the single accent.
+
 ![SwipeClean deck](docs/deck.png)
 
-## How a sprint works
+## How a scan works
 
 1. **Set the rules.** Choose what to scan, filter by file type, size, or age, then pick where
-   discarded material goes for this sprint: the Recycle Bin or a ZIP archive.
+   marked items go for this scan: the Recycle Bin or a ZIP archive.
 2. **Swipe the deck.** Every card is scored from size, age, duplicates, and clutter clues. Folder
-   packs are treated as all-or-nothing units. Left only **marks** an item; the disk is untouched.
+   packs stay together as all-or-nothing units. Left only **marks** an item; nothing leaves until
+   you confirm.
 3. **Review the marks.** When the deck runs out (or you press **End & review**), the final check
-   lists everything marked for deletion and everything staying put. Flip any decision, open the
-   item in Explorer, then confirm. Nothing is removed before that confirmation.
+   lists everything marked for deletion and everything kept. Flip any decision, open the item in
+   Explorer, then confirm. Nothing is removed before that confirmation.
 4. **See the result.** The summary shows what actually happened, including any item Windows
    refused to remove, plus space reclaimed, best combo, XP earned, and where the archive landed.
 
 ![Final review](docs/review.png)
 
-## Unfinished sprints resume
+## Unfinished scans resume
 
 The queue, current card, and every decision are saved locally as you swipe. If the app is closed
-mid-sprint, reopening it offers to **Resume sprint** or **Start fresh**. Resuming restores the deck
-and the marks; starting fresh closes the old sprint without touching a single file. Saved items
-are re-validated against the disk when the sprint is committed.
+mid-scan, reopening it offers to **Resume scan** or **Start fresh**. Resuming restores the deck
+and the marks; starting fresh closes the old scan without touching a single file. Saved items
+are re-validated against the disk when the scan is confirmed.
 
 ![Resume prompt](docs/resume.png)
 
-![Sprint setup](docs/setup.png)
+![Scan setup](docs/setup.png)
 
 ## Scan scopes and filters
 
@@ -42,9 +49,9 @@ are re-validated against the disk when the sprint is committed.
 - **Filters**: file type, minimum size (10 MB through 5 GB), and last-touched age (30 days
   through 2+ years). Filters apply to folder packs too, but choosing a file type hides packs.
 - **Deck order**: best match, largest first, oldest first, newest first, or name A–Z. Set it per
-  sprint alongside the filters.
+  scan alongside the filters.
 
-Sweeps are bounded so they stay predictable: up to 40,000 files and 20,000 folders are walked,
+Scans are bounded so they stay predictable: up to 40,000 files and 20,000 folders are walked,
 and the top 300 candidates are dealt into the deck.
 
 ## Folder packs stay together
@@ -60,12 +67,12 @@ stay as individual files.
 ## Reviewed items are remembered
 
 Decisions are written to a `.swipeclean/reviewed.json` ledger inside each selected folder (for
-entire-drive scans, the ledger lives in the app's user-data folder). The next sweep skips anything
+entire-drive scans, the ledger lives in the app's user-data folder). The next scan skips anything
 you already judged, as long as its size and modified time still match. Changed files resurface so
 you can look again. To forget a folder's history, close SwipeClean and delete its `.swipeclean`
 subfolder.
 
-## Discard destination, chosen every sprint
+## Discard destination, chosen every scan
 
 - **Recycle Bin**: the safe default. On confirmation, marked files and folder packs go through
   `shell.trashItem`, so Windows can restore them.
@@ -75,10 +82,11 @@ subfolder.
 Decisions are staged in the app until you confirm the final list. Backing out with **Keep
 everything** discards the marks and leaves every file exactly where it was.
 
-## Quick clean in one click
+## Quick clean for temp files and caches
 
-The **Auto clean** button on the welcome screen (and **Quick clean** on the summary) scans the
-standard junk locations and removes what it finds in a single pass:
+The **Quick clean** card on the welcome screen (and **Quick clean** on the summary) scans the
+standard junk locations, lets you inspect and uncheck groups, then cleans what you confirm in
+one pass:
 
 - Windows and app **temp folders**
 - **Browser caches** for Chrome, Edge, Brave, Vivaldi, and Firefox
@@ -103,7 +111,7 @@ folders are never removed; only individual files inside the known cache location
 
 - **Deferred deletion.** Swiping never touches the disk. Left swipes are marks; nothing is moved
   or removed until you approve the final review list.
-- **Scan-bound candidates.** Only items found in the current sweep can be discarded.
+- **Scan-bound candidates.** Only items found in the current scan can be discarded.
 - **Re-validated before the move.** File size and modified time, and folder-pack file count and
   size, are checked again at confirmation. Changed items are rejected and reported in the summary.
 - **Sensitive locations skipped.** Windows, WindowsApps, Program Files, ProgramData, AppData
@@ -122,10 +130,10 @@ folders are never removed; only individual files inside the known cache location
 - Recursive scan with live progress, cancellation, and a scored candidate deck
 - Folder-pack detection with explicit all-or-nothing copy
 - Deferred deletion with a final marked/kept review and confirmation step
-- Resume prompt for unfinished sprints, with the deck and marks restored
+- Resume prompt for unfinished scans, with the deck and marks restored
 - Reviewed-item memory per folder
-- Recycle Bin and ZIP discard destinations, picked per sprint
-- One-click quick clean with per-group checkboxes, folder inspection, and sample files
+- Recycle Bin and ZIP discard destinations, picked per scan
+- Quick clean with per-group checkboxes, folder inspection, and sample files
 - Drag, keyboard, and button controls
 - Thumbnails for images, videos, and documents
 - Combo multiplier, XP, a slower level curve, level-up celebration, confetti, and synthesized
@@ -161,14 +169,14 @@ electron/preload.cjs    context-bridge API exposed to the renderer
 src/App.tsx             app phases, scan requests, staged decisions, commit flow, resume prompt
 src/components/         welcome, setup, scanning, deck, review, resume, sidebar, summary, overlays
 src/lib/                formatting, level curve, storage, sound
-src/styles.css          the whole dark-arcade visual system
+src/styles.css          warm stationery / card-catalog visual system and tokens
 scripts/make-icon.ps1   regenerates build/icon.ico and build/icon.png
 ```
 
 ## Notes
 
 - The UI is designed for the 1240×840 default window and stays usable down to 1040×700.
-- Profile, folders, sprint settings, XP, and streak data are stored in `localStorage` on this
-  machine. Unfinished sprint state lives in `active-session.json` under the app's user-data folder.
+- Profile, folders, scan settings, XP, and streak data are stored in `localStorage` on this
+  machine. Unfinished scan state lives in `active-session.json` under the app's user-data folder.
 - ZIP mode needs free space for both the archive and the originals until sealing completes.
 - Sound can be muted from the sidebar footer.

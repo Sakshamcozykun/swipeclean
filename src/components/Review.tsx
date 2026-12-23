@@ -7,7 +7,6 @@ import {
   FolderOpen,
   Loader2,
   RotateCcw,
-  ShieldCheck,
   Trash2,
 } from 'lucide-react'
 import type {
@@ -47,8 +46,8 @@ function ReviewRow({ file, decision, busy, position, onToggle, onReveal }: RowPr
 
   return (
     <li className={`review-row${marked ? ' is-marked' : ' is-kept'}`}>
-      <span className="review-row-icon">
-        {marked ? <Trash2 size={15} /> : <Check size={15} />}
+      <span className={`review-row-stamp ${marked ? 'is-marked' : 'is-kept'}`}>
+        {marked ? 'Marked' : 'Kept'}
       </span>
       <span className="review-row-copy">
         <strong title={file.name}>{file.name}</strong>
@@ -57,25 +56,31 @@ function ReviewRow({ file, decision, busy, position, onToggle, onReveal }: RowPr
           {file.isFolder ? ` · ${formatNumber(file.fileCount ?? 0)} files together` : ''}
         </small>
       </span>
-      <span className="review-row-size">{formatBytes(file.size)}</span>
-      <button
-        type="button"
-        className="review-row-reveal"
-        onClick={() => onReveal(file)}
-        disabled={busy}
-        aria-label={`Show ${file.name} in Explorer`}
-        title="Show in Explorer"
-      >
-        <FolderOpen size={14} />
-      </button>
-      <button
-        type="button"
-        className="review-row-toggle"
-        onClick={() => onToggle(position)}
-        disabled={busy}
-      >
-        {marked ? 'Keep instead' : 'Delete instead'}
-      </button>
+      <span className="review-row-side">
+        <span className="review-row-size">{formatBytes(file.size)}</span>
+        <span className="review-row-actions">
+          <button
+            type="button"
+            className="review-row-reveal"
+            onClick={() => onReveal(file)}
+            disabled={busy}
+            aria-label={`Show ${file.name} in Explorer`}
+            title="Show in Explorer"
+          >
+            <FolderOpen size={15} />
+          </button>
+          <button
+            type="button"
+            className="review-row-toggle"
+            onClick={() => onToggle(position)}
+            disabled={busy}
+            aria-label={marked ? `Keep ${file.name} instead` : `Mark ${file.name} for deletion instead`}
+            title={marked ? 'Keep instead' : 'Delete instead'}
+          >
+            {marked ? 'Keep instead' : 'Delete instead'}
+          </button>
+        </span>
+      </span>
     </li>
   )
 }
@@ -119,38 +124,28 @@ export function Review({
     <section className="review">
       <header className="review-head">
         <div className="review-heading">
-          <div className="eyebrow accent">
-            <span className="live-dot" />
+          <div className="eyebrow">
+            <span className="status-dot" />
             Final check
           </div>
-          <h1>Nothing is gone yet.</h1>
+          <h1>Nothing is deleted yet.</h1>
           <p>
-            These are the calls you made. Confirm below to {actionLabel} the marked items — or
-            flip any of them first. Nothing has been deleted so far.
+            Check your calls, then confirm below to {actionLabel} marked items.
           </p>
         </div>
 
-        <div className="review-metrics">
+        <div className="review-metrics" aria-label="Review totals">
           <div className="review-metric is-marked">
-            <span>
-              <Trash2 size={16} />
-            </span>
+            <small>Marked for {zipMode ? 'archive' : 'delete'}</small>
             <strong>{formatNumber(stats.trashed)}</strong>
-            <small>{zipMode ? 'to archive' : 'to delete'}</small>
           </div>
           <div className="review-metric">
-            <span>
-              <Check size={16} />
-            </span>
+            <small>Kept</small>
             <strong>{formatNumber(stats.kept)}</strong>
-            <small>kept</small>
           </div>
           <div className="review-metric">
-            <span>
-              <ShieldCheck size={16} />
-            </span>
+            <small>{zipMode ? 'Archive size' : 'Space to reclaim'}</small>
             <strong>{formatBytes(markedBytes)}</strong>
-            <small>{zipMode ? 'archived' : 'reclaimed'}</small>
           </div>
         </div>
       </header>
@@ -158,15 +153,12 @@ export function Review({
       <div className="review-lists">
         <section className="review-list" aria-labelledby="review-marked">
           <div className="review-list-head">
-            <h2 id="review-marked">
-              <Trash2 size={14} />
-              Marked for {zipMode ? 'archive' : 'delete'}
-            </h2>
+            <h2 id="review-marked">Marked for {zipMode ? 'archive' : 'delete'}</h2>
             <span>{formatNumber(marked.length)}</span>
           </div>
           {marked.length === 0 ? (
             <p className="review-empty">
-              Nothing is marked. You can finish the sprint without deleting anything.
+              Nothing marked. Finish review to close.
             </p>
           ) : (
             <ul>
@@ -188,10 +180,7 @@ export function Review({
         {kept.length > 0 && (
           <section className="review-list review-list-kept" aria-labelledby="review-kept">
             <div className="review-list-head">
-              <h2 id="review-kept">
-                <Check size={14} />
-                Staying put
-              </h2>
+              <h2 id="review-kept">Kept</h2>
               <span>{formatNumber(kept.length)}</span>
             </div>
             <ul>
@@ -214,16 +203,15 @@ export function Review({
       {unreviewed > 0 && (
         <p className="review-note">
           <AlertTriangle size={14} />
-          {formatNumber(unreviewed)} card{unreviewed === 1 ? '' : 's'} never reviewed. Those stay
-          exactly where they are.
+          {formatNumber(unreviewed)} card{unreviewed === 1 ? '' : 's'} not reviewed. They stay
+          where they are.
         </p>
       )}
 
       {zipMode && marked.length > 0 && (
         <p className="review-note is-tip">
           <Archive size={14} />
-          Originals are removed only after the ZIP finishes sealing. If sealing fails, nothing is
-          deleted.
+          ZIP seals first, then originals are removed. If sealing fails, nothing is deleted.
         </p>
       )}
 
@@ -239,10 +227,8 @@ export function Review({
           <div className="review-busy">
             <Loader2 size={18} />
             <div>
-              <strong>
-                {zipMode ? 'Sealing the archive…' : 'Removing the marked items…'}
-              </strong>
-              <span>Keep the app open until this finishes.</span>
+              <strong>{zipMode ? 'Sealing the archive…' : 'Removing marked items…'}</strong>
+              <span>Keep the app open.</span>
             </div>
           </div>
         ) : (
@@ -262,9 +248,11 @@ export function Review({
             <div className="review-foot-main">
               {armed && marked.length > 0 && (
                 <span className="review-armed">
-                  Are you sure? {formatNumber(marked.length)} item
-                  {marked.length === 1 ? '' : 's'} will be{' '}
-                  {zipMode ? 'archived and the originals removed' : 'deleted permanently'}.
+                  {formatNumber(marked.length)} item{marked.length === 1 ? '' : 's'} will be{' '}
+                  {zipMode
+                    ? 'archived and the originals removed'
+                    : 'deleted permanently'}
+                  .
                 </span>
               )}
               <button
@@ -286,7 +274,7 @@ export function Review({
                 ) : marked.length === 0 ? (
                   <>
                     <Check size={17} />
-                    Finish sprint
+                    Finish review
                   </>
                 ) : (
                   <>

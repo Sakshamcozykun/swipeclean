@@ -1,6 +1,6 @@
 import { useMemo, type CSSProperties } from 'react'
 
-const COLORS = ['#d9ff62', '#ff6b76', '#65f3c1', '#ffd166', '#8ca7ff', '#f7f2e7']
+const COLORS = ['#d9ff62', '#e87367', '#72c69b', '#efe7d6', '#b9a98a']
 
 interface ConfettiPiece {
   id: number
@@ -17,7 +17,7 @@ interface ConfettiPiece {
 export function Confetti({ burst }: { burst: number }) {
   const pieces = useMemo<ConfettiPiece[]>(() => {
     if (burst === 0) return []
-    return Array.from({ length: 64 }, (_, index) => ({
+    return Array.from({ length: 40 }, (_, index) => ({
       id: index,
       left: Math.random() * 100,
       delay: Math.random() * 420,

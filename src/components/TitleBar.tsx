@@ -14,14 +14,16 @@ export function TitleBar({ dayStreak, children }: TitleBarProps) {
           <span className="brand-card brand-card-back" />
           <span className="brand-card brand-card-front" />
         </div>
-        <span className="brand-name">swipeclean</span>
-        <span className="brand-beta">BETA</span>
-        <span className="titlebar-streak">
-          <Flame size={12} strokeWidth={2.5} />
-          {dayStreak > 0 ? `${dayStreak} day streak` : 'start a streak'}
-        </span>
+        <span className="brand-name">SwipeClean</span>
+        <span className="brand-beta">Beta</span>
       </div>
-      {children}
+      <div className="titlebar-right">
+        <span className="titlebar-streak" title="Daily streak">
+          <Flame size={14} strokeWidth={1.75} />
+          {dayStreak > 0 ? `${dayStreak}-day streak` : 'No streak yet'}
+        </span>
+        {children}
+      </div>
     </header>
   )
 }

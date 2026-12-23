@@ -1,14 +1,10 @@
 import {
   ArrowRight,
-  Check,
   Eraser,
-  Flame,
   FolderPlus,
   Image as ImageIcon,
   ScanLine,
   ShieldCheck,
-  Sparkles,
-  Trash2,
 } from 'lucide-react'
 import { basename } from '../lib/format'
 
@@ -25,27 +21,26 @@ export function Welcome({ folders, onPickFolders, onStartScan, onAutoClean }: We
   return (
     <section className="welcome">
       <div className="welcome-copy">
-        <div className="eyebrow accent">
-          <Sparkles size={14} />
-          The declutter arcade
+        <div className="eyebrow">
+          <ShieldCheck size={14} />
+          File cleanup for Windows
         </div>
 
         <h1>
-          Swipe your
+          A cleaner PC,
           <br />
-          <span className="hero-accent">clutter</span> away.
+          <span className="hero-accent">one card at a time.</span>
         </h1>
 
         <p className="lede">
-          Pick folders, a drive, or the whole device. SwipeClean serves the pile up one file
-          at a time — left marks for delete, right keeps. Nothing moves until you confirm the
-          final list.
+          Pick folders, a drive, or the whole PC. Swipe left to mark clutter, right to keep it.
+          Nothing leaves until you confirm.
         </p>
 
         <div className="welcome-actions">
           <button type="button" className="button button-primary" onClick={onStartScan}>
             <ScanLine size={18} />
-            {hasFolders ? 'Start the sweep' : 'Set up a sweep'}
+            {hasFolders ? 'Start scan' : 'Set up a scan'}
             <ArrowRight size={17} className="button-arrow" />
           </button>
           <button type="button" className="button button-ghost" onClick={onPickFolders}>
@@ -58,7 +53,7 @@ export function Welcome({ folders, onPickFolders, onStartScan, onAutoClean }: We
           <div className="ready-strip">
             <span className="ready-dot" />
             <span>
-              Ready to sweep <strong>{folders.length}</strong>{' '}
+              Ready: <strong>{folders.length}</strong>{' '}
               folder{folders.length === 1 ? '' : 's'}:
             </span>
             <span className="ready-names">
@@ -70,7 +65,7 @@ export function Welcome({ folders, onPickFolders, onStartScan, onAutoClean }: We
 
         <div className="safety-pill">
           <ShieldCheck size={15} />
-          Mark now, confirm later. Nothing is deleted until you approve the final list.
+          <span>Nothing is deleted until you confirm.</span>
         </div>
 
         <div className="quick-clean">
@@ -79,10 +74,10 @@ export function Welcome({ folders, onPickFolders, onStartScan, onAutoClean }: We
           </span>
           <div className="quick-clean-copy">
             <strong>Quick clean</strong>
-            <p>Temp files, browser cache, shader cache, and crash reports in one pass.</p>
+            <p>Clear temp files, browser caches, shaders, and crash reports.</p>
           </div>
           <button type="button" className="quick-clean-button" onClick={onAutoClean}>
-            Auto clean
+            Review
             <ArrowRight size={14} />
           </button>
         </div>
@@ -91,98 +86,71 @@ export function Welcome({ folders, onPickFolders, onStartScan, onAutoClean }: We
           <div className="step">
             <span className="step-number">01</span>
             <div>
-              <strong>Set the hunting ground</strong>
-              <p>Your folders, the full device, or an entire drive — plus size, type, and age filters.</p>
+              <strong>Choose what to scan</strong>
+              <p>Pick folders, a drive, or the whole PC.</p>
             </div>
           </div>
           <div className="step">
             <span className="step-number">02</span>
             <div>
-              <strong>Swipe the deck</strong>
-              <p>Left discards to the Recycle Bin or ZIP. Folder packs stay or go as one unit.</p>
+              <strong>Swipe through the deck</strong>
+              <p>Left marks, right keeps. Folder packs stay or go together.</p>
             </div>
           </div>
           <div className="step">
             <span className="step-number">03</span>
             <div>
-              <strong>Never judge twice</strong>
-              <p>Reviewed files are remembered in a .swipeclean ledger, so future sweeps skip them.</p>
+              <strong>Review before deleting</strong>
+              <p>Confirm the list first. Reviewed files are skipped next time.</p>
             </div>
           </div>
         </div>
       </div>
 
       <div className="welcome-visual" aria-hidden="true">
-        <div className="hero-glow" />
-        <div className="orbit-dot orbit-dot-one" />
-        <div className="orbit-dot orbit-dot-two" />
-
-        <div className="showcase-stack">
-          <div className="showcase-card showcase-card-back" />
-          <div className="showcase-card showcase-card-mid" />
-          <article className="showcase-card showcase-card-front">
-            <div className="showcase-stamp showcase-stamp-trash">
-              <Trash2 size={14} />
-              TRASH
-            </div>
-            <div className="showcase-stamp showcase-stamp-keep">
-              <Check size={14} />
-              KEEP
-            </div>
-
-            <div className="showcase-media">
-              <div className="showcase-topline">
+        <div className="showcase-wrap">
+          <div className="showcase-stack">
+            <div className="showcase-card showcase-card-back" />
+            <div className="showcase-card showcase-card-mid" />
+            <article className="showcase-card showcase-card-front">
+              <header className="showcase-topline">
                 <span className="mini-chip">
-                  <ImageIcon size={12} />
-                  Photo
+                  <ImageIcon size={13} />
+                  Image
                 </span>
-                <span className="mini-size">4.8 MB</span>
-              </div>
-              <div className="showcase-art">
-                <div className="mock-sun" />
-                <div className="mock-mountain mock-mountain-one" />
-                <div className="mock-mountain mock-mountain-two" />
-                <span className="mock-image-label">IMG_2048</span>
-              </div>
-            </div>
+                <span className="mini-size">11.9 MB</span>
+              </header>
 
-            <div className="showcase-body">
-              <h3>Screenshot 2024-06-18.png</h3>
-              <p>Downloads / old screenshots</p>
-              <div className="showcase-tags">
-                <span>Old screenshot</span>
-                <span>Untouched 1+ yr</span>
-              </div>
-              <div className="showcase-meta">
-                <span>4.8 MB</span>
-                <span>2 yrs ago</span>
-                <span>PNG</span>
-              </div>
-            </div>
-          </article>
-        </div>
+              <h3 className="showcase-title">Screenshot 2024-11-03 at 21.14.png</h3>
+              <p className="showcase-path">Downloads / Screenshots</p>
 
-        <div className="floating-badge floating-streak">
-          <span className="badge-fire">
-            <Flame size={17} />
-          </span>
-          <span>
-            <strong>7 day streak</strong>
-            <small>on fire</small>
-          </span>
-        </div>
+              <dl className="showcase-facts">
+                <div>
+                  <dt>Last changed</dt>
+                  <dd>1 yr ago</dd>
+                </div>
+                <div>
+                  <dt>Duplicate copies</dt>
+                  <dd>2 found</dd>
+                </div>
+                <div>
+                  <dt>File type</dt>
+                  <dd>PNG image</dd>
+                </div>
+              </dl>
 
-        <div className="floating-badge floating-xp">
-          <Sparkles size={16} />
-          <strong>+42 XP</strong>
-        </div>
+              <span className="showcase-stamp">Marked</span>
 
-        <div className="floating-badge floating-saved">
-          <ShieldCheck size={15} />
-          <span>
-            <strong>Safe by default</strong>
-            <small>Recycle Bin or ZIP</small>
-          </span>
+              <footer className="showcase-foot">
+                <span>&larr; Mark</span>
+                <span>Keep &rarr;</span>
+              </footer>
+            </article>
+          </div>
+          <div className="showcase-index">
+            <span>Card 3 of 8</span>
+            <span>Deck preview</span>
+          </div>
         </div>
       </div>
     </section>

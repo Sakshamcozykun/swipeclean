@@ -1,13 +1,13 @@
 import type { CSSProperties } from 'react'
 import {
   Archive,
-  CalendarCheck2,
+  CalendarDays,
+  Check,
   Flame,
   Folder,
   FolderPlus,
   Plus,
   ShieldCheck,
-  Sparkles,
   Volume2,
   VolumeX,
   X,
@@ -56,11 +56,11 @@ export function Sidebar({
           {folders.length === 0 ? (
             <button type="button" className="empty-folders" onClick={onAddFolder}>
               <span className="empty-folder-icon">
-                <FolderPlus size={20} />
+                <FolderPlus size={18} />
               </span>
               <span>
-                <strong>Pick a folder</strong>
-                <small>Downloads, Desktop, that messy one…</small>
+                <strong>Choose a folder</strong>
+                <small>Pick any folder to sort.</small>
               </span>
             </button>
           ) : (
@@ -95,7 +95,7 @@ export function Sidebar({
             onClick={onAddFolder}
             disabled={locked || !canAdd}
           >
-            <Plus size={15} />
+            <Plus size={14} />
             {canAdd ? 'Add folder' : 'Folder limit reached'}
           </button>
         )}
@@ -104,8 +104,8 @@ export function Sidebar({
       <section className="daily-card" aria-labelledby="daily-heading">
         <div className="daily-header">
           <span id="daily-heading" className="eyebrow">
-            <CalendarCheck2 size={13} />
-            Daily quest
+            <CalendarDays size={14} />
+            Daily goal
           </span>
           <span className={`daily-count${questComplete ? ' is-complete' : ''}`}>
             {profile.todayTrashed}/{DAILY_GOAL}
@@ -114,28 +114,34 @@ export function Sidebar({
 
         <div className={`streak-row${profile.dayStreak > 0 ? ' is-lit' : ''}`}>
           <span className="streak-flame">
-            <Flame size={22} strokeWidth={2.4} />
+            <Flame size={19} />
           </span>
           <span className="streak-number">{profile.dayStreak}</span>
           <span className="streak-label">
             day streak
-            <small>{profile.dayStreak > 0 ? 'keep it alive' : 'light the flame'}</small>
+            <small>{profile.dayStreak > 0 ? 'Clean today to keep it' : 'Clean today to start one'}</small>
           </span>
         </div>
 
-        <div className="daily-progress" role="progressbar" aria-valuenow={profile.todayTrashed} aria-valuemax={DAILY_GOAL}>
+        <div
+          className="daily-progress"
+          role="progressbar"
+          aria-label="Daily cleanup goal"
+          aria-valuenow={Math.min(profile.todayTrashed, DAILY_GOAL)}
+          aria-valuemax={DAILY_GOAL}
+        >
           <span style={{ width: `${questProgress * 100}%` }} />
         </div>
 
         <p className="daily-hint">
           {questComplete ? (
             <>
-              <Sparkles size={13} />
-              Quest complete. Flame secured.
+              <Check size={14} />
+              Daily goal reached.
             </>
           ) : (
             <>
-              {remaining} file{remaining === 1 ? '' : 's'} left to keep the flame alive.
+              {remaining} more file{remaining === 1 ? '' : 's'} to reach today&rsquo;s goal.
             </>
           )}
         </p>
@@ -143,7 +149,7 @@ export function Sidebar({
 
       <div className="sidebar-spacer" />
 
-      <section className="player-card" aria-label="Player progress">
+      <section className="player-card" aria-label="Level and XP progress">
         <div
           className="level-ring"
           style={{ '--ring-progress': `${level.progress * 360}deg` } as CSSProperties}
@@ -169,8 +175,8 @@ export function Sidebar({
         <p className="safety-line">
           {destination === 'zip' ? <Archive size={14} /> : <ShieldCheck size={14} />}
           {destination === 'zip'
-            ? 'Left swipes are staged for this sprint’s ZIP. Nothing leaves until you confirm.'
-            : 'Left swipes are only marked. Nothing is deleted until you confirm.'}
+            ? 'Left marks items for a ZIP. Nothing is removed until you confirm.'
+            : 'Left marks items. Nothing is deleted until you confirm.'}
         </p>
         <button
           type="button"

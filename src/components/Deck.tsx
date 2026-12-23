@@ -15,15 +15,13 @@ import {
   File,
   FileText,
   Film,
-  Flame,
   FolderOpen,
   FolderTree,
-  HardDrive,
   Image as ImageIcon,
+  Info,
   Lock,
   Music,
   Package,
-  Sparkles,
   Trash2,
   X,
 } from 'lucide-react'
@@ -87,27 +85,27 @@ function shouldLoadThumbnail(category: FileCategory): boolean {
 
 function cardWhisper(file: ScannedFile): string {
   if (file.isFolder) {
-    return 'Looks like an app, game, or project pack. Treat the whole thing as one call.'
+    return 'One pack, one decision.'
   }
   if (file.duplicateCount > 1) {
-    return `You've got ${file.duplicateCount} copies. Keep the one that matters.`
+    return `${file.duplicateCount} copies found. Keep only what you need.`
   }
   if (file.category === 'installer') {
-    return 'Installers are easy to grab again if you ever need them.'
+    return 'Installers can be downloaded again later.'
   }
   if (file.ageDays >= 365) {
-    return 'Untouched for over a year. No hard feelings either way.'
+    return 'Untouched for over a year.'
   }
   if (file.size >= 250 * 1024 * 1024) {
-    return "That's a serious chunk of space. Big win if it can go."
+    return 'Takes up a lot of space.'
   }
   if (file.category === 'image') {
-    return 'A quick look could save you a duplicate download later.'
+    return 'Check the preview first.'
   }
   if (file.category === 'archive') {
-    return 'Archives hide their contents. Peek in Explorer if you are unsure.'
+    return "Open in Explorer if you're unsure what's inside."
   }
-  return 'Only you know if this one still earns its place.'
+  return 'Keep it if useful. Mark it if not.'
 }
 
 function useThumbnail(file: ScannedFile): {
@@ -249,10 +247,8 @@ function SwipeCard({
             <div className="card-art-fallback">
               <span className="art-ext">{file.isFolder ? 'PACK' : file.extension || 'FILE'}</span>
               <span className="art-glyph">
-                <Icon size={file.isFolder ? 66 : 74} strokeWidth={1.15} />
+                <Icon size={file.isFolder ? 40 : 38} strokeWidth={1.4} />
               </span>
-              <span className="art-orbit art-orbit-one" />
-              <span className="art-orbit art-orbit-two" />
             </div>
           )}
           {loading && <span className="thumb-loading" />}
@@ -278,16 +274,16 @@ function SwipeCard({
               style={{ opacity: leftOpacity, transform: `rotate(-10deg) scale(${0.92 + leftOpacity * 0.08})` }}
               aria-hidden={!showLeftStamp}
             >
-              {zipMode ? <Archive size={20} /> : <Trash2 size={20} />}
-              {file.isFolder ? 'MARK PACK' : 'MARKED'}
+              {zipMode ? <Archive size={17} /> : <Trash2 size={17} />}
+              {file.isFolder ? 'Marked pack' : 'Marked'}
             </div>
             <div
               className="swipe-stamp swipe-stamp-keep"
               style={{ opacity: rightOpacity, transform: `rotate(10deg) scale(${0.92 + rightOpacity * 0.08})` }}
               aria-hidden={!showRightStamp}
             >
-              <Check size={20} />
-              {file.isFolder ? 'KEEP PACK' : 'KEEP'}
+              <Check size={18} />
+              {file.isFolder ? 'Kept pack' : 'Kept'}
             </div>
           </>
         )}
@@ -324,8 +320,11 @@ function SwipeCard({
           <p className="bundle-note">
             <Lock size={12} />
             <span>
-              All {file.partial ? `${formatNumber(file.fileCount ?? 0)}+` : formatNumber(file.fileCount ?? 0)}{' '}
-              files in this folder stay or go together. Individual files are locked.
+              All{' '}
+              {file.partial
+                ? `${formatNumber(file.fileCount ?? 0)}+`
+                : formatNumber(file.fileCount ?? 0)}{' '}
+              files stay or go together.
             </span>
           </p>
         )}
@@ -337,7 +336,7 @@ function SwipeCard({
         </div>
 
         <p className="card-whisper">
-          <Sparkles size={12} />
+          <Info size={13} />
           {cardWhisper(file)}
         </p>
 
@@ -519,47 +518,38 @@ export function Deck({
       <header className="run-top">
         <div className="run-title">
           <div className="eyebrow">
-            <span className="live-dot" />
-            Sweep in progress
+            <span className="status-dot" />
+            Deck in progress
           </div>
-          <h1>Make the call.</h1>
+          <h1>Sort the deck.</h1>
           <p>
             {zipMode
-              ? 'Left marks for the archive. Nothing leaves until you confirm.'
-              : 'Left marks for delete. Nothing leaves until you confirm.'}
+              ? 'Left marks for the ZIP. Nothing leaves until you confirm.'
+              : 'Left marks, right keeps. Nothing leaves until you confirm.'}
           </p>
         </div>
 
-        <div className="run-metrics">
+        <div className="run-metrics" aria-label="Current scan totals">
           <div className={`run-metric${showCombo ? ' is-hot' : ''}`}>
-            <span className="metric-icon">
-              <Flame size={17} />
-            </span>
             <span className="metric-copy">
+              <small>{showCombo ? `Combo · ${comboMultiplier(combo)}` : 'Combo'}</small>
               <strong key={combo} className={showCombo ? 'pop' : ''}>
                 {showCombo ? `${combo}×` : '—'}
               </strong>
-              <small>{showCombo ? comboMultiplier(combo) : 'combo'}</small>
             </span>
           </div>
 
           <div className="run-metric">
-            <span className="metric-icon">
-              <Trash2 size={17} />
-            </span>
             <span className="metric-copy">
+              <small>Marked for {zipMode ? 'archive' : 'delete'}</small>
               <strong>{formatNumber(session.trashed)}</strong>
-              <small>marked</small>
             </span>
           </div>
 
           <div className="run-metric">
-            <span className="metric-icon">
-              <HardDrive size={17} />
-            </span>
             <span className="metric-copy">
+              <small>{zipMode ? 'Staged for archive' : 'Space to reclaim'}</small>
               <strong>{formatBytes(session.bytes)}</strong>
-              <small>{zipMode ? 'to archive' : 'to reclaim'}</small>
             </span>
           </div>
         </div>
@@ -612,9 +602,9 @@ export function Deck({
               })
           ) : (
             <div className="deck-finished">
-              <Sparkles size={28} />
-              <strong>Deck cleared.</strong>
-              <span>Building your final list…</span>
+              <Check size={24} />
+              <strong>No cards left.</strong>
+              <span>Opening review…</span>
             </div>
           )}
         </div>
@@ -629,7 +619,7 @@ export function Deck({
             disabled={!active || busy || blocked}
             aria-label="Mark this item for deletion (not deleted yet)"
           >
-            <Trash2 size={25} />
+            <Trash2 size={24} />
           </button>
           <span className="control-label">
             <kbd>←</kbd> Mark
@@ -638,7 +628,7 @@ export function Deck({
 
         <div className="control-hint">
           <ArrowLeft size={14} />
-          <span>Drag the card or use arrow keys</span>
+          <span>Drag or use arrow keys</span>
           <ArrowRight size={14} />
         </div>
 
@@ -650,7 +640,7 @@ export function Deck({
             disabled={!active || busy || blocked}
             aria-label="Keep this file"
           >
-            <Check size={27} />
+            <Check size={25} />
           </button>
           <span className="control-label">
             <kbd>→</kbd> Keep

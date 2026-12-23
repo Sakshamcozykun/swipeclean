@@ -13,8 +13,8 @@ import {
 } from '../lib/ui-prefs'
 
 const THEME_COLORS: Record<ResolvedTheme, { background: string; symbol: string }> = {
-  dark: { background: '#0a0b0f', symbol: '#f4f1e8' },
-  light: { background: '#f7f4ec', symbol: '#14171d' },
+  dark: { background: '#161513', symbol: '#efe9de' },
+  light: { background: '#e3d9c5', symbol: '#241f19' },
 }
 
 function systemPrefersDark(): boolean {

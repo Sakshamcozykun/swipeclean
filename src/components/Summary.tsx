@@ -2,16 +2,10 @@ import {
   AlertTriangle,
   Archive,
   ArrowRight,
-  CalendarCheck2,
   Eraser,
-  Flame,
   FolderPlus,
-  HardDrive,
-  Recycle,
   RotateCcw,
   ShieldCheck,
-  Sparkles,
-  Trophy,
 } from 'lucide-react'
 import type {
   Profile,
@@ -56,189 +50,164 @@ export function Summary({
   const failedItems = (commit?.results ?? []).filter((entry) => !entry.ok)
 
   const headline = empty
-    ? 'Nothing worth flagging.'
+    ? 'No clutter found.'
     : keptOnly
-      ? 'A tidy call.'
-      : `${formatBytes(session.bytes)} lighter.`
+      ? 'Everything stayed.'
+      : `${formatBytes(session.bytes)} cleared.`
 
   const description = empty
-    ? `We scanned ${formatNumber(meta?.scannedFiles ?? 0)} files across ${formatNumber(
+    ? `Scanned ${formatNumber(meta?.scannedFiles ?? 0)} files across ${formatNumber(
         meta?.foldersScanned ?? 0,
-      )} folders and didn't find anything that needed a second look.`
+      )} folders. Nothing needed a second look.`
     : keptOnly
-      ? `You reviewed ${formatNumber(session.reviewed)} items and kept every single one. No space reclaimed — but no regrets either.`
+      ? `Reviewed ${formatNumber(session.reviewed)} items, kept them all. Nothing was deleted.`
       : zipMode
         ? archiveFailed
-          ? `You cleared ${formatNumber(session.trashed)} item${
+          ? `Tried to archive ${formatNumber(session.trashed)} item${
               session.trashed === 1 ? '' : 's'
-            }, but the archive could not be sealed. The originals were left untouched.`
-          : `You packed ${formatNumber(session.trashed)} item${
+            }, but sealing failed. Every original is still in place.`
+          : `${formatNumber(session.trashed)} item${
               session.trashed === 1 ? '' : 's'
-            } into a ZIP archive. Originals were removed once the archive was sealed.`
-        : `You sent ${formatNumber(session.trashed)} item${
+            } packed into a ZIP. Originals were removed after sealing.`
+        : `${formatNumber(session.trashed)} item${
             session.trashed === 1 ? '' : 's'
-          } to the Recycle Bin. They're recoverable there if you change your mind.`
+          } sent to the Recycle Bin. You can restore them anytime.`
 
   return (
     <section className="summary">
-      <div className="summary-hero">
-        <div className="summary-badge">
-          {empty ? (
-            <Sparkles size={30} />
-          ) : keptOnly ? (
-            <ShieldCheck size={30} />
-          ) : zipMode ? (
-            <Archive size={30} />
-          ) : (
-            <Trophy size={30} />
+      <article className="summary-sheet">
+        <header className="summary-hero">
+          <div className="summary-hero-copy">
+            <div className="eyebrow">Scan complete</div>
+            <h1>{headline}</h1>
+            <p>{description}</p>
+          </div>
+          <div className="summary-badge" aria-hidden="true">
+            Reviewed
+          </div>
+        </header>
+
+        {!empty && (
+          <div className="summary-stats">
+            <div className="summary-stat summary-stat-total">
+              <span className="summary-stat-label">Space reclaimed</span>
+              <strong>{formatBytes(session.bytes)}</strong>
+            </div>
+            <div className="summary-stat">
+              <span className="summary-stat-label">{zipMode ? 'Items packed' : 'Items recycled'}</span>
+              <strong>{formatNumber(session.trashed)}</strong>
+            </div>
+            <div className="summary-stat">
+              <span className="summary-stat-label">Best combo</span>
+              <strong>{session.bestCombo}×</strong>
+            </div>
+            <div className="summary-stat">
+              <span className="summary-stat-label">XP earned</span>
+              <strong>+{formatNumber(session.xp)}</strong>
+            </div>
+          </div>
+        )}
+
+        <div className="summary-notes">
+          <div className="summary-note">
+            <span>
+              Daily goal <strong>{Math.min(profile.todayTrashed, DAILY_GOAL)}/{DAILY_GOAL}</strong>
+              {profile.todayTrashed >= DAILY_GOAL ? ' · complete' : ' · in progress'}
+            </span>
+          </div>
+          <div className="summary-note">
+            <span>
+              <strong>{profile.dayStreak}-day streak</strong> · Level {level.level}
+            </span>
+          </div>
+          {meta && (
+            <div className="summary-note">
+              <span>
+                Reviewed {formatNumber(meta.shownCandidates)} of{' '}
+                {formatNumber(meta.candidateCount)} candidates from{' '}
+                {formatNumber(meta.scannedFiles)} files
+              </span>
+            </div>
+          )}
+          {meta && meta.reviewedSkipped > 0 && (
+            <div className="summary-note">
+              <span>
+                Skipped <strong>{formatNumber(meta.reviewedSkipped)}</strong> already-reviewed
+                items
+              </span>
+            </div>
           )}
         </div>
-        <div className="eyebrow accent">
-          <span className="live-dot" />
-          Sweep complete
-        </div>
-        <h1>{headline}</h1>
-        <p>{description}</p>
-      </div>
 
-      {!empty && (
-        <div className="summary-stats">
-          <div className="summary-stat">
-            <span className="summary-stat-icon trash">
-              {zipMode ? <Archive size={18} /> : <Recycle size={18} />}
+        {zipMode && archivePath && (
+          <p className={`summary-archive${archiveFailed ? ' is-error' : ''}`}>
+            <Archive size={14} />
+            <span title={archivePath}>
+              {archiveFailed ? 'Archive not sealed: ' : 'Archive sealed: '}
+              <strong>{basename(archivePath)}</strong>
             </span>
-            <strong>{formatNumber(session.trashed)}</strong>
-            <span>{zipMode ? 'items packed' : 'items recycled'}</span>
-          </div>
-
-          <div className="summary-stat">
-            <span className="summary-stat-icon space">
-              <HardDrive size={18} />
-            </span>
-            <strong>{formatBytes(session.bytes)}</strong>
-            <span>space reclaimed</span>
-          </div>
-
-          <div className="summary-stat">
-            <span className="summary-stat-icon combo">
-              <Flame size={18} />
-            </span>
-            <strong>{session.bestCombo}×</strong>
-            <span>best combo</span>
-          </div>
-
-          <div className="summary-stat">
-            <span className="summary-stat-icon xp">
-              <Sparkles size={18} />
-            </span>
-            <strong>+{formatNumber(session.xp)}</strong>
-            <span>XP earned</span>
-          </div>
-        </div>
-      )}
-
-      <div className="summary-notes">
-        <div className="summary-note">
-          <CalendarCheck2 size={16} />
-          <span>
-            Daily quest <strong>{Math.min(profile.todayTrashed, DAILY_GOAL)}/{DAILY_GOAL}</strong>
-            {profile.todayTrashed >= DAILY_GOAL ? ' · complete' : ' · keep going'}
-          </span>
-        </div>
-        <div className="summary-note">
-          <Flame size={16} />
-          <span>
-            <strong>{profile.dayStreak}</strong> day streak · Level {level.level}
-          </span>
-        </div>
-        {meta && (
-          <div className="summary-note">
-            <Sparkles size={16} />
-            <span>
-              Reviewed top {formatNumber(meta.shownCandidates)} of{' '}
-              {formatNumber(meta.candidateCount)} picks from{' '}
-              {formatNumber(meta.scannedFiles)} files
-            </span>
-          </div>
-        )}
-        {meta && meta.reviewedSkipped > 0 && (
-          <div className="summary-note">
-            <ShieldCheck size={16} />
-            <span>
-              Skipped <strong>{formatNumber(meta.reviewedSkipped)}</strong> already-reviewed
-              items
-            </span>
-          </div>
-        )}
-      </div>
-
-      {zipMode && archivePath && (
-        <p className={`summary-archive${archiveFailed ? ' is-error' : ''}`}>
-          <Archive size={14} />
-          <span title={archivePath}>
-            {archiveFailed ? 'Archive not sealed: ' : 'Archive sealed: '}
-            <strong>{basename(archivePath)}</strong>
-          </span>
-        </p>
-      )}
-
-      {failedItems.length > 0 && (
-        <div className="summary-failed">
-          <p>
-            <AlertTriangle size={15} />
-            <strong>
-              {formatNumber(failedItems.length)} item
-              {failedItems.length === 1 ? '' : 's'} could not be removed
-            </strong>
-            <span> They are still in place:</span>
           </p>
-          <ul>
-            {failedItems.slice(0, 4).map((entry) => (
-              <li key={entry.path} title={entry.error || entry.path}>
-                {entry.name}
-              </li>
-            ))}
-            {failedItems.length > 4 && <li>+{failedItems.length - 4} more</li>}
-          </ul>
+        )}
+
+        {failedItems.length > 0 && (
+          <div className="summary-failed">
+            <p>
+              <AlertTriangle size={15} />
+              <strong>
+                {formatNumber(failedItems.length)} item
+                {failedItems.length === 1 ? '' : 's'} could not be removed
+              </strong>
+              <span>Still in place:</span>
+            </p>
+            <ul>
+              {failedItems.slice(0, 4).map((entry) => (
+                <li key={entry.path} title={entry.error || entry.path}>
+                  {entry.name}
+                </li>
+              ))}
+              {failedItems.length > 4 && <li>+{failedItems.length - 4} more</li>}
+            </ul>
+          </div>
+        )}
+
+        {meta && meta.truncated && (
+          <p className="summary-truncated">
+            More files than one deck holds. Scan again for a fresh batch.
+          </p>
+        )}
+
+        <div className="summary-actions">
+          <button type="button" className="button button-primary" onClick={onSweepAgain}>
+            <RotateCcw size={17} />
+            Scan again
+            <ArrowRight size={17} className="button-arrow" />
+          </button>
+          <button type="button" className="button button-ghost" onClick={onChooseFolders}>
+            <FolderPlus size={17} />
+            Change folders
+          </button>
+          <button type="button" className="button button-ghost" onClick={onAutoClean}>
+            <Eraser size={17} />
+            Quick clean
+          </button>
         </div>
-      )}
 
-      {meta && meta.truncated && (
-        <p className="summary-truncated">
-          There were more files than one deck can hold. Run another sweep to surface a fresh
-          batch.
+        {folders.length > 0 && (
+          <div className="summary-folders">
+            {folders.slice(0, 4).map((folder) => (
+              <span key={folder}>{basename(folder)}</span>
+            ))}
+            {folders.length > 4 && <span>+{folders.length - 4}</span>}
+          </div>
+        )}
+
+        <p className="summary-safety">
+          {zipMode ? <Archive size={14} /> : <ShieldCheck size={14} />}
+          {zipMode
+            ? 'Keep the ZIP safe. Originals were removed after sealing.'
+            : 'Removed items can be restored from the Recycle Bin.'}
         </p>
-      )}
-
-      <div className="summary-actions">
-        <button type="button" className="button button-primary" onClick={onSweepAgain}>
-          <RotateCcw size={17} />
-          Sweep again
-          <ArrowRight size={17} className="button-arrow" />
-        </button>
-        <button type="button" className="button button-ghost" onClick={onChooseFolders}>
-          <FolderPlus size={17} />
-          Change folders
-        </button>
-        <button type="button" className="button button-ghost" onClick={onAutoClean}>
-          <Eraser size={17} />
-          Quick clean
-        </button>
-      </div>
-
-      <div className="summary-folders">
-        {folders.slice(0, 4).map((folder) => (
-          <span key={folder}>{basename(folder)}</span>
-        ))}
-        {folders.length > 4 && <span>+{folders.length - 4}</span>}
-      </div>
-
-      <p className="summary-safety">
-        {zipMode ? <Archive size={14} /> : <ShieldCheck size={14} />}
-        {zipMode
-          ? 'Keep the ZIP somewhere safe. Originals were removed after sealing.'
-          : 'Restore anything from the Windows Recycle Bin.'}
-      </p>
+      </article>
     </section>
   )
 }

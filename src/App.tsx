@@ -150,14 +150,14 @@ export default function App() {
       showToast({
         tone: 'info',
         title: added === 1 ? 'Folder added' : `${added} folders added`,
-        detail: 'Ready when you are.',
+        detail: 'Ready to scan.',
       })
     } catch {
       showToast(
         {
           tone: 'error',
           title: 'Folder picker failed',
-          detail: 'Please try again.',
+          detail: 'Try again.',
         },
         4200,
       )
@@ -180,7 +180,7 @@ export default function App() {
         showToast(
           {
             tone: 'error',
-            title: 'Desktop shell unavailable',
+            title: 'Desktop unavailable',
             detail: 'Run SwipeClean through Electron.',
           },
           4800,
@@ -198,7 +198,7 @@ export default function App() {
           {
             tone: 'error',
             title: 'Choose a drive',
-            detail: 'Entire-drive sweeps need to know which drive to walk.',
+            detail: 'Pick a drive to scan.',
           },
           4200,
         )
@@ -211,8 +211,8 @@ export default function App() {
         if (!archivePath) {
           showToast({
             tone: 'info',
-            title: 'Sprint not started',
-            detail: 'Pick an archive location or switch to the Recycle Bin.',
+            title: 'Scan not started',
+            detail: 'Choose a ZIP location or use the Recycle Bin.',
           })
           return
         }
@@ -259,8 +259,8 @@ export default function App() {
           if (result.cancelled) {
             showToast({
               tone: 'info',
-              title: 'Sweep cancelled',
-              detail: 'Your files were not touched.',
+              title: 'Scan cancelled',
+              detail: 'No files were touched.',
             })
           } else {
             showToast(
@@ -282,7 +282,7 @@ export default function App() {
           showToast(
             {
               tone: 'error',
-              title: 'Some folders were skipped',
+              title: 'Some folders skipped',
               detail: result.rejected[0].reason,
             },
             4600,
@@ -302,7 +302,7 @@ export default function App() {
           {
             tone: 'error',
             title: 'Something went wrong',
-            detail: 'The sweep could not finish. Please try again.',
+            detail: 'Scan did not finish. Try again.',
           },
           4800,
         )
@@ -363,7 +363,7 @@ export default function App() {
           {
             tone: 'combo',
             title: `${nextCombo}× combo`,
-            detail: 'Marked for delete — nothing removed yet.',
+            detail: 'Marked for delete. Nothing removed yet.',
           },
           2600,
         )
@@ -372,7 +372,7 @@ export default function App() {
           {
             tone: 'info',
             title: 'Marked for delete',
-            detail: `${formatBytes(file.size)} · nothing is removed until you confirm`,
+            detail: `${formatBytes(file.size)} · nothing removed until you confirm`,
           },
           1900,
         )
@@ -445,8 +445,8 @@ export default function App() {
     setPhase('welcome')
     showToast({
       tone: 'info',
-      title: 'Sprint closed',
-      detail: 'Nothing was deleted. Your files are exactly where they were.',
+      title: 'Scan closed',
+      detail: 'Nothing was deleted.',
     })
   }, [showToast])
 
@@ -473,7 +473,7 @@ export default function App() {
       if (!result.ok) {
         committingRef.current = false
         setCommitting(false)
-        setCommitError(result.error || 'The sprint could not be finished.')
+        setCommitError(result.error || 'Review could not finish.')
         playErrorSound()
         return
       }
@@ -513,7 +513,7 @@ export default function App() {
         showToast(
           {
             tone: 'success',
-            title: zipMode ? 'Sprint archived' : 'Sprint confirmed',
+            title: zipMode ? 'Archive sealed' : 'Marked items removed',
             detail: `${finalStats.trashed} item${finalStats.trashed === 1 ? '' : 's'} ${
               zipMode ? 'packed and removed' : 'sent to the Recycle Bin'
             }${failed > 0 ? ` · ${failed} could not be removed` : ''}`,
@@ -525,21 +525,21 @@ export default function App() {
           {
             tone: 'error',
             title: 'Nothing was removed',
-            detail: `${failed} item${failed === 1 ? '' : 's'} could not be deleted. They are still in place.`,
+            detail: `${failed} item${failed === 1 ? '' : 's'} could not be deleted.`,
           },
           5600,
         )
       } else {
         showToast({
           tone: 'info',
-          title: 'Sprint finished',
-          detail: 'No items were marked for deletion.',
+          title: 'Scan finished',
+          detail: 'No items were marked.',
         })
       }
     } catch {
       committingRef.current = false
       setCommitting(false)
-      setCommitError('The sprint could not be finished. Nothing else was removed.')
+      setCommitError('Review failed. Nothing else was removed.')
       playErrorSound()
     } finally {
       committingRef.current = false
@@ -568,7 +568,7 @@ export default function App() {
     showToast(
       {
         tone: 'info',
-        title: 'Sprint resumed',
+        title: 'Scan resumed',
         detail: `${saved.decisions.filter(Boolean).length} reviewed · ${
           saved.queue.length - saved.index
         } cards left`,
@@ -591,7 +591,7 @@ export default function App() {
     showToast({
       tone: 'info',
       title: 'Starting fresh',
-      detail: 'The previous sprint was closed without changing any files.',
+      detail: 'Previous scan closed. No files changed.',
     })
   }, [resumeOffer, showToast])
 
@@ -631,7 +631,7 @@ export default function App() {
           {
             tone: 'success',
             title: `${formatBytes(bytes)} of junk cleared`,
-            detail: `${deleted} temp/cache file${deleted === 1 ? '' : 's'} removed`,
+            detail: `${deleted} file${deleted === 1 ? '' : 's'} removed`,
           },
           4600,
         )
@@ -640,7 +640,7 @@ export default function App() {
           {
             tone: 'info',
             title: 'Nothing removed',
-            detail: 'Everything was in use or had changed. Try again in a little while.',
+            detail: 'Files were in use or changed. Try again later.',
           },
           4200,
         )

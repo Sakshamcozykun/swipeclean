@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
+  AlertTriangle,
   Archive,
   Check,
   ChevronDown,
@@ -10,7 +11,6 @@ import {
   Loader2,
   RotateCcw,
   ShieldCheck,
-  Sparkles,
   X,
 } from 'lucide-react'
 import type {
@@ -47,7 +47,7 @@ export function AutoClean({ open, onClose, onCleaned }: AutoCleanProps) {
 
   const beginScan = useCallback(async () => {
     if (!window.swipeclean) {
-      setError('Run SwipeClean through Electron to clean junk.')
+      setError('Open SwipeClean in Electron to clean junk.')
       setStage('error')
       return
     }
@@ -66,7 +66,7 @@ export function AutoClean({ open, onClose, onCleaned }: AutoCleanProps) {
       const result = await window.swipeclean.scanCleanup()
       if (token !== tokenRef.current) return
       if (!result.ok) {
-        setError(result.error || 'The junk scan hit a problem.')
+        setError(result.error || 'Could not scan for junk.')
         setStage('error')
         return
       }
@@ -75,7 +75,7 @@ export function AutoClean({ open, onClose, onCleaned }: AutoCleanProps) {
       setStage('ready')
     } catch {
       if (token !== tokenRef.current) return
-      setError('The junk scan could not finish. Please try again.')
+      setError('Junk scan did not finish. Try again.')
       setStage('error')
     }
   }, [])
@@ -114,10 +114,10 @@ export function AutoClean({ open, onClose, onCleaned }: AutoCleanProps) {
     try {
       const result = await window.swipeclean.revealCleanupPath(targetPath)
       if (!result.ok) {
-        setInspectError('That cache folder is no longer available.')
+        setInspectError('Cache folder no longer exists.')
       }
     } catch {
-      setInspectError('Could not open that folder.')
+      setInspectError('Could not open folder.')
     }
   }
 
@@ -143,7 +143,7 @@ export function AutoClean({ open, onClose, onCleaned }: AutoCleanProps) {
       const result = await window.swipeclean.runCleanup(selected)
       if (token !== tokenRef.current) return
       if (!result.ok) {
-        setError(result.error || 'The clean could not finish.')
+        setError(result.error || 'Clean did not finish.')
         setStage('error')
         return
       }
@@ -152,7 +152,7 @@ export function AutoClean({ open, onClose, onCleaned }: AutoCleanProps) {
       onCleaned(result)
     } catch {
       if (token !== tokenRef.current) return
-      setError('The clean could not finish. Some files may remain.')
+      setError('Clean did not finish. Some files may remain.')
       setStage('error')
     }
   }
@@ -220,7 +220,7 @@ export function AutoClean({ open, onClose, onCleaned }: AutoCleanProps) {
             ))}
             {samples.length > 0 && (
               <>
-                <span className="auto-samples-label">Sample files that would go:</span>
+                <span className="auto-samples-label">Sample files to remove:</span>
                 {samples.map((sample) => (
                   <button
                     type="button"
@@ -237,13 +237,13 @@ export function AutoClean({ open, onClose, onCleaned }: AutoCleanProps) {
                 ))}
                 {group.files > samples.length && (
                   <span className="auto-samples-note">
-                    +{formatNumber(group.files - samples.length)} more files inside these folders
+                    +{formatNumber(group.files - samples.length)} more files
                   </span>
                 )}
               </>
             )}
             {targets.length === 0 && samples.length === 0 && (
-              <span className="auto-samples-note">Nothing left in this cache right now.</span>
+              <span className="auto-samples-note">Nothing in this cache right now.</span>
             )}
           </div>
         )}
@@ -264,12 +264,12 @@ export function AutoClean({ open, onClose, onCleaned }: AutoCleanProps) {
       <div className="auto-card">
         <header className="auto-head">
           <span className="auto-icon">
-            <Sparkles size={21} />
+            <Eraser size={20} />
           </span>
           <div className="auto-head-copy">
-            <div className="eyebrow accent">Quick clean</div>
-            <h2>Inspect, then clear.</h2>
-            <p>Open any cache folder yourself, uncheck what you want to keep, then clean the rest.</p>
+            <div className="eyebrow">Quick clean</div>
+            <h2>Remove junk files.</h2>
+            <p>Inspect folders, uncheck what to keep, then clean the rest.</p>
           </div>
           <button
             type="button"
@@ -288,18 +288,18 @@ export function AutoClean({ open, onClose, onCleaned }: AutoCleanProps) {
               <span className="auto-spinner">
                 <Loader2 size={26} />
               </span>
-              <strong>Checking for junk…</strong>
-              <p>Looking through temp folders and known cache locations. Nothing is deleted yet.</p>
+              <strong>Checking for junk files…</strong>
+              <p>Looking through temp folders and caches. Nothing is deleted yet.</p>
             </div>
           )}
 
           {stage === 'cleaning' && (
             <div className="auto-status">
               <span className="auto-spinner">
-                <Eraser size={26} />
+                <Loader2 size={24} />
               </span>
-              <strong>Cleaning…</strong>
-              <p>Removing old temp and cache files. Files that are in use are left alone.</p>
+              <strong>Removing junk files…</strong>
+              <p>Clearing temp and cache files. Files in use are skipped.</p>
             </div>
           )}
 
@@ -311,10 +311,10 @@ export function AutoClean({ open, onClose, onCleaned }: AutoCleanProps) {
                     <Check size={24} />
                   </span>
                   <div>
-                    <strong>Already spotless.</strong>
+                    <strong>Nothing to clean.</strong>
                     <p>
-                      No temp or cache files older than an hour were found in{' '}
-                      {formatNumber(scan.targets ?? 0)} checked locations.
+                      No temp or cache files older than an hour in{' '}
+                      {formatNumber(scan.targets ?? 0)} locations.
                     </p>
                   </div>
                 </div>
@@ -324,11 +324,11 @@ export function AutoClean({ open, onClose, onCleaned }: AutoCleanProps) {
                     <span className="auto-total-icon">
                       <HardDrive size={20} />
                     </span>
-                    <div>
+                    <div className="auto-total-copy">
                       <strong>{formatBytes(selectedBytes)}</strong>
                       <span>
-                        {formatNumber(selectedFiles)} file{selectedFiles === 1 ? '' : 's'} selected
-                        · {formatNumber(selected.length)} of {formatNumber(groups.length)} groups
+                        {formatNumber(selectedFiles)} file{selectedFiles === 1 ? '' : 's'} ·{' '}
+                        {formatNumber(selected.length)} of {formatNumber(groups.length)} groups
                       </span>
                     </div>
                   </div>
@@ -339,7 +339,7 @@ export function AutoClean({ open, onClose, onCleaned }: AutoCleanProps) {
 
                   {scan.truncated && (
                     <p className="auto-note">
-                      There was more junk than one pass handles. Clean this batch, then check again.
+                      More junk remains. Clean this batch, then scan again.
                     </p>
                   )}
 
@@ -350,10 +350,9 @@ export function AutoClean({ open, onClose, onCleaned }: AutoCleanProps) {
               <p className="auto-safety">
                 <ShieldCheck size={14} />
                 <span>
-                  Only temp folders and known cache locations are touched. Documents, Downloads,
-                  pictures, app data, passwords, cookies, and system files are never included.
-                  Unchecked groups are left alone. Deletion is permanent and does not use the
-                  Recycle Bin.
+                  Only temp and cache locations are scanned. Personal and system files are never
+                  touched. Unchecked groups are skipped. Cleaned files are deleted permanently, not
+                  sent to the Recycle Bin.
                 </span>
               </p>
             </>
@@ -370,8 +369,8 @@ export function AutoClean({ open, onClose, onCleaned }: AutoCleanProps) {
                   {formatNumber(run.deleted ?? 0)} file
                   {run.deleted === 1 ? '' : 's'} removed
                   {run.skipped
-                    ? ` · ${formatNumber(run.skipped)} skipped because they were in use or changed`
-                    : ' · nothing was left behind'}
+                    ? ` · ${formatNumber(run.skipped)} skipped (in use or changed)`
+                    : ' · all cleared'}
                   .
                 </p>
               </div>
@@ -381,10 +380,10 @@ export function AutoClean({ open, onClose, onCleaned }: AutoCleanProps) {
           {stage === 'error' && (
             <div className="auto-status auto-status-error">
               <span className="auto-spinner">
-                <Eraser size={26} />
+                <AlertTriangle size={24} />
               </span>
-              <strong>Could not finish.</strong>
-              <p>{error || 'Please try again.'}</p>
+              <strong>Clean did not finish.</strong>
+              <p>{error || 'Try again.'}</p>
             </div>
           )}
         </div>
@@ -409,7 +408,7 @@ export function AutoClean({ open, onClose, onCleaned }: AutoCleanProps) {
                   disabled={selected.length === 0}
                 >
                   <Eraser size={17} />
-                  Clean {formatNumber(selectedFiles)} selected · {formatBytes(selectedBytes)}
+                  Clean {formatNumber(selectedFiles)} files · {formatBytes(selectedBytes)}
                 </button>
               )}
             </>

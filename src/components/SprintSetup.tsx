@@ -15,7 +15,6 @@ import {
   Ruler,
   ScanLine,
   ShieldCheck,
-  Sparkles,
   Trash2,
   X,
 } from 'lucide-react'
@@ -71,7 +70,7 @@ const SCOPE_OPTIONS: Array<{
   {
     id: 'drive',
     label: 'Entire drive',
-    hint: 'A whole drive, system files skipped',
+    hint: 'One drive. System files skipped',
     icon: HardDrive,
   },
 ]
@@ -137,7 +136,7 @@ export function SprintSetup({
       className="setup-backdrop"
       role="dialog"
       aria-modal="true"
-      aria-label="Sprint setup"
+      aria-label="Scan setup"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose()
       }}
@@ -145,30 +144,27 @@ export function SprintSetup({
       <div className="setup-card">
         <header className="setup-head">
           <div>
-            <div className="eyebrow accent">
-              <Sparkles size={13} />
-              Sprint setup
-            </div>
-            <h2>Set the rules.</h2>
-            <p>Pick the hunting ground, the filters, and where the discarded pile lands.</p>
+            <div className="eyebrow">Scan setup</div>
+            <h2>Set up the scan.</h2>
+            <p>Choose what to scan, what to show, and where marked items go.</p>
           </div>
           <button
             type="button"
             className="setup-close"
             onClick={onClose}
-            aria-label="Close sprint setup"
+            aria-label="Close scan setup"
           >
             <X size={18} />
           </button>
         </header>
 
         <div className="setup-body">
-          <section className="setup-section">
+          <section className="setup-section setup-section-scope">
             <div className="setup-heading">
               <span className="setup-step">01</span>
               <div>
-                <strong>Where should we look?</strong>
-                <small>Sensitive system locations are always skipped.</small>
+                <strong>What should SwipeClean scan?</strong>
+                <small>System locations are always skipped.</small>
               </div>
             </div>
 
@@ -203,7 +199,7 @@ export function SprintSetup({
               <div className="setup-scope-detail">
                 {folders.length === 0 ? (
                   <p className="setup-empty">
-                    No folders yet. Add at least one folder to sweep.
+                    No folders yet. Add one to scan.
                   </p>
                 ) : (
                   <div className="setup-folder-chips">
@@ -217,7 +213,7 @@ export function SprintSetup({
                 )}
                 <button type="button" className="setup-inline-button" onClick={onPickFolders}>
                   <FolderPlus size={14} />
-                  {folders.length === 0 ? 'Choose folders' : 'Add or change folders'}
+                  {folders.length === 0 ? 'Choose folders' : 'Add folders'}
                 </button>
               </div>
             )}
@@ -225,8 +221,8 @@ export function SprintSetup({
             {settings.scope === 'device' && (
               <p className="setup-scope-note">
                 <ShieldCheck size={14} />
-                Sweeps your standard user folders on every fixed drive. AppData, Program Files,
-                and Windows are never touched.
+                Scans standard user folders on fixed drives. AppData, Program Files, and Windows
+                are skipped.
               </p>
             )}
 
@@ -254,19 +250,19 @@ export function SprintSetup({
                 {chosenDrive && (
                   <small className="setup-select-hint">
                     {formatBytes(chosenDrive.free)} free of {formatBytes(chosenDrive.total)}.
-                    Windows, Program Files, ProgramData, and AppData are skipped.
+                    System folders are skipped.
                   </small>
                 )}
               </div>
             )}
           </section>
 
-          <section className="setup-section">
+          <section className="setup-section setup-section-filters">
             <div className="setup-heading">
               <span className="setup-step">02</span>
               <div>
-                <strong>What should surface?</strong>
-                <small>Leave everything empty to see the whole spread.</small>
+                <strong>Which files should appear?</strong>
+                <small>Defaults show every file type.</small>
               </div>
             </div>
 
@@ -359,12 +355,12 @@ export function SprintSetup({
             </div>
           </section>
 
-          <section className="setup-section">
+          <section className="setup-section setup-section-destination">
             <div className="setup-heading">
               <span className="setup-step">03</span>
               <div>
-                <strong>Where does discarded material go?</strong>
-                <small>You choose this at the start of every sprint.</small>
+                <strong>Where should marked items go?</strong>
+                <small>You pick this each scan.</small>
               </div>
             </div>
 
@@ -380,7 +376,7 @@ export function SprintSetup({
                 </span>
                 <span>
                   <strong>Recycle Bin</strong>
-                  <small>Recoverable in Windows. The safe default.</small>
+                  <small>Restorable from Windows. Safe default.</small>
                 </span>
                 {settings.destination === 'recycle' && (
                   <span className="destination-check">
@@ -400,7 +396,7 @@ export function SprintSetup({
                 </span>
                 <span>
                   <strong>ZIP archive</strong>
-                  <small>Pack the discarded pile into one .zip file.</small>
+                  <small>Pack marked items into one .zip.</small>
                 </span>
                 {settings.destination === 'zip' && (
                   <span className="destination-check">
@@ -416,11 +412,11 @@ export function SprintSetup({
                   <Archive size={16} />
                 </span>
                 <span className="archive-copy">
-                  <strong>{settings.archivePath ? basename(settings.archivePath) : 'No archive chosen yet'}</strong>
+                  <strong>{settings.archivePath ? basename(settings.archivePath) : 'No archive selected'}</strong>
                   <small title={settings.archivePath ?? undefined}>
                     {settings.archivePath
                       ? settings.archivePath
-                      : 'Pick where the .zip should live before starting.'}
+                      : 'Pick where to save the .zip.'}
                   </small>
                 </span>
                 <button type="button" className="setup-inline-button" onClick={() => void chooseArchive()}>
@@ -433,15 +429,14 @@ export function SprintSetup({
             <p className="setup-note">
               <Lock size={13} />
               <span>
-                Game, app, and project folders are shown as <strong>folder packs</strong>. Every
-                file inside stays or goes together — you can’t pick them apart.
+                App, game, and project folders stay together as a <strong>folder pack</strong>.
               </span>
             </p>
             <p className="setup-note">
               <ShieldCheck size={13} />
               <span>
-                Files you already judged are remembered in a <strong>.swipeclean</strong> ledger
-                (inside each folder, or app data for a drive sweep), so the next sprint skips them.
+                Reviewed files are saved in a <strong>.swipeclean</strong> ledger, so future scans
+                skip them.
               </span>
             </p>
           </section>
@@ -458,7 +453,7 @@ export function SprintSetup({
             disabled={!canStart}
           >
             <ScanLine size={17} />
-            Start sweep
+            Start scan
             <ArrowRight size={16} className="button-arrow" />
           </button>
         </footer>

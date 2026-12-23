@@ -397,19 +397,20 @@ async function click(selector) {
 }
 
 let win
+let progressTimer = null
 
 app.disableHardwareAcceleration()
 
 app.whenReady().then(async () => {
   win = new BrowserWindow({
-    width: 1240,
-    height: 840,
+    width: Number(process.env.CAPTURE_WIDTH || 1240),
+    height: Number(process.env.CAPTURE_HEIGHT || 840),
     show: true,
-    backgroundColor: '#0b0c10',
+    backgroundColor: '#12110f',
     titleBarStyle: 'hidden',
     titleBarOverlay: {
-      color: '#0b0c10',
-      symbolColor: '#f4f1e8',
+      color: '#161513',
+      symbolColor: '#efe9de',
       height: 44,
     },
     webPreferences: {
@@ -423,6 +424,16 @@ app.whenReady().then(async () => {
   await session.defaultSession.clearStorageData({ storages: ['localstorage'] })
   await win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'))
   await wait(1200)
+
+  if (process.env.CAPTURE_THEME) {
+    const currentTheme = await win.webContents.executeJavaScript(
+      'document.documentElement.dataset.theme',
+    )
+    if (currentTheme !== process.env.CAPTURE_THEME) {
+      await click('.icon-button')
+      await wait(400)
+    }
+  }
 
   if (scene === 'autoclean') {
     await click('.quick-clean-button')
@@ -442,6 +453,24 @@ app.whenReady().then(async () => {
     await click('.button-primary')
     await wait(400)
     await click('.setup-foot .button-primary')
+    if (scene === 'scanning') {
+      const samplePaths = [
+        'C:\\Users\\HP\\Downloads\\Screenshots\\Screenshot 2024-11-03 at 21.14.png',
+        'C:\\Users\\HP\\Downloads\\archive\\project-backup-2023.zip',
+        'C:\\Users\\HP\\Downloads\\old-render-take-4.mp4',
+      ]
+      let tick = 0
+      progressTimer = setInterval(() => {
+        tick += 1
+        win.webContents.send('scan:progress', {
+          phase: 'walking',
+          scanned: 4200 + tick * 860,
+          foldersScanned: 46 + tick * 7,
+          skipped: 2 + tick,
+          currentPath: samplePaths[tick % samplePaths.length],
+        })
+      }, 220)
+    }
     await wait(scene === 'scanning' ? 2600 : 1200)
   }
 
@@ -472,6 +501,7 @@ app.whenReady().then(async () => {
     await wait(1200)
   }
 
+  if (progressTimer) clearInterval(progressTimer)
   win.show()
   win.focus()
   win.webContents.invalidate()
@@ -482,6 +512,10 @@ app.whenReady().then(async () => {
     const runView = document.querySelector('.run-view')
     const stage = document.querySelector('.deck-stage')
     const rect = runView ? runView.getBoundingClientRect() : null
+    const rectOf = (selector) => {
+      const el = document.querySelector(selector)
+      return el ? el.getBoundingClientRect().toJSON() : null
+    }
     return {
       phase: app ? app.className : null,
       runView: Boolean(runView),
@@ -498,6 +532,10 @@ app.whenReady().then(async () => {
       workspaceClientHeight: workspace ? workspace.clientHeight : null,
       runRect: rect ? { x: rect.x, y: rect.y, width: rect.width, height: rect.height } : null,
       stageRect: stage ? stage.getBoundingClientRect().toJSON() : null,
+      toastRect: rectOf('.toast'),
+      trashRect: rectOf('.trash-control'),
+      keepRect: rectOf('.keep-control'),
+      hintRect: rectOf('.control-hint'),
     }
   })()`)
   console.log(JSON.stringify(debug, null, 2))

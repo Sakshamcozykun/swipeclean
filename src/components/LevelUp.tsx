@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { Sparkles, Zap } from 'lucide-react'
+import { Zap } from 'lucide-react'
 
 interface LevelUpProps {
   level: number
@@ -14,21 +14,17 @@ export function LevelUp({ level, onClose }: LevelUpProps) {
 
   return (
     <div className="levelup-backdrop" role="dialog" aria-modal="true" aria-label={`Level ${level}`}>
-      <div className="levelup-rays" aria-hidden="true" />
       <div className="levelup-card">
         <div className="levelup-icon">
-          <Zap size={30} />
+          <Zap size={26} />
         </div>
-        <div className="eyebrow accent">
-          <Sparkles size={14} />
-          XP threshold cleared
-        </div>
+        <div className="eyebrow">Level up</div>
         <h2>
           Level <span>{level}</span>
         </h2>
-        <p>Your declutter rank just went up. The pile never stood a chance.</p>
+        <p>Your cleaner leveled up.</p>
         <button type="button" className="button button-primary" onClick={onClose}>
-          Keep swiping
+          Continue
         </button>
       </div>
     </div>

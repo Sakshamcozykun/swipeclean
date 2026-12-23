@@ -27,18 +27,17 @@ export function ResumePrompt({ session, busy, onResume, onDiscard }: ResumePromp
   const zipMode = session.settings.destination === 'zip'
 
   return (
-    <div className="setup-backdrop resume-backdrop" role="dialog" aria-modal="true" aria-label="Resume the last sprint">
+    <div className="setup-backdrop resume-backdrop" role="dialog" aria-modal="true" aria-label="Resume the last scan">
       <div className="resume-card">
         <header className="resume-head">
           <span className="resume-icon">
-            <Clock3 size={22} />
+            <Clock3 size={21} />
           </span>
           <div>
-            <div className="eyebrow accent">Unsaved sprint</div>
-            <h2>Pick up where you left off?</h2>
+            <div className="eyebrow">Unfinished scan</div>
+            <h2>Resume your last scan?</h2>
             <p>
-              Last active {whenLabel(session.savedAt)}. Nothing was deleted — your decisions are
-              still waiting for a final check.
+              Last active {whenLabel(session.savedAt)}. Nothing was deleted yet.
             </p>
           </div>
         </header>
@@ -59,10 +58,10 @@ export function ResumePrompt({ session, busy, onResume, onDiscard }: ResumePromp
         </div>
 
         <p className="resume-safety">
-          <ShieldCheck size={14} />
+          <ShieldCheck size={15} />
           <span>
-            Resuming restores the deck and your marks. Items are re-checked against the disk before
-            anything leaves. Starting fresh closes this sprint without touching any files.
+            Resuming restores your deck. Files are rechecked before removal. Starting fresh
+            closes this scan; files stay untouched.
           </span>
         </p>
 
@@ -83,7 +82,7 @@ export function ResumePrompt({ session, busy, onResume, onDiscard }: ResumePromp
             disabled={busy}
           >
             {busy ? <Loader2 size={17} className="spin" /> : <Play size={17} />}
-            Resume sprint
+            Resume scan
           </button>
         </footer>
       </div>
